@@ -25,12 +25,13 @@ function tokenDe(rol, id = '11111111-1111-4111-8111-111111111111') {
   return jwt.sign({ id, correo: `${rol}@prueba.test`, rol }, process.env.JWT_SECRET, { expiresIn: '1h' });
 }
 
-async function pedir(url, ruta, { metodo = 'GET', token, cuerpo } = {}) {
+async function pedir(url, ruta, { metodo = 'GET', token, cuerpo, headers = {} } = {}) {
   const r = await fetch(url + ruta, {
     method: metodo,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
+      ...headers,
     },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   });

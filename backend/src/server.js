@@ -1,6 +1,8 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');                                    // US-28: cabeceras de seguridad
+const rateLimit = require('express-rate-limit');                      // US-28: límite de peticiones
 const http = require('http');
 const { PrismaClient } = require('@prisma/client');
 const PDFDocument = require('pdfkit');       // HU-20: exportar reportes en PDF
@@ -10,6 +12,7 @@ const { initSockets, emitirAlerta, emitirNotificacion, SEVERIDAD } = require('./
 const jwt = require('jsonwebtoken');          // Historia 18
 const { hashPassword, verificarPassword } = require('./auth');        // Historia 18
 const { verificarToken } = require('./middlewareAuth');               // Historia 18
+const { verificarTokenOClave } = require('./middlewareSimulador');    // US-28: token JWT o clave del simulador
 
 const app = express();
 const server = http.createServer(app); // reemplaza el uso directo de app.listen()
@@ -35,12 +38,59 @@ async function obtenerConductorUsuario(prisma, usuario) {
 }
 
 iniciarMonitoreo();
-app.use(cors());
+
+// ======================================================
+// US-28 — endurecimiento de seguridad
+// ======================================================
+// Render (y cualquier proxy) pone la IP real del cliente en X-Forwarded-For.
+app.set('trust proxy', 1);
+app.use(helmet());
+
+// CORS: en producción define CORS_ORIGIN con el/los dominios del dashboard,
+// separados por coma (ej. https://driveguard.onrender.com,http://localhost:5173).
+// Sin CORS_ORIGIN se permite cualquier origen (útil en desarrollo).
+const ORIGENES_PERMITIDOS = (process.env.CORS_ORIGIN || '')
+  .split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors(ORIGENES_PERMITIDOS.length ? { origin: ORIGENES_PERMITIDOS } : {}));
 app.use(express.json({ limit: '10mb' }));
+
+// Límite general por IP. Se desactiva con RATE_LIMIT_DISABLED=1 (lo usan las pruebas).
+const limitesActivos = process.env.RATE_LIMIT_DISABLED !== '1';
+const RUTAS_SIMULADOR = ['/lecturas', '/gps', '/incidentes'];
+const limiteGeneral = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: (req) => !limitesActivos || (req.method === 'POST' && RUTAS_SIMULADOR.includes(req.path)),
+  message: { error: 'Demasiadas peticiones, intenta de nuevo en unos minutos' },
+});
+// Login y registro: muy estrictos para frenar fuerza bruta.
+const limiteAutenticacion = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => !limitesActivos,
+  message: { error: 'Demasiados intentos, espera 15 minutos antes de volver a intentar' },
+});
+// Rutas que alimenta el simulador/sensores: más holgado, pero también limitado.
+const limiteSimulador = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 1200,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => !limitesActivos,
+  message: { error: 'Demasiadas lecturas por minuto' },
+});
+app.use(limiteGeneral);
 
 initSockets(server); // deja el canal de Socket.io activo sobre el mismo servidor
 
-app.post('/test-alerta/:conductorId', (req, res) => {
+// Solo para pruebas: deshabilitada en producción y limitada a administradores.
+const bloquearEnProduccion = (req, res, next) =>
+  process.env.NODE_ENV === 'production' ? res.sendStatus(404) : next();
+app.post('/test-alerta/:conductorId', bloquearEnProduccion, verificarToken, verificarRol('administrador'), (req, res) => {
   emitirAlerta(req.params.conductorId, {
     severidad: SEVERIDAD.GRAVE,
     tipo: 'frenada_brusca',
@@ -67,7 +117,7 @@ const requireRol = verificarRol;
 
 // Registro público: crea únicamente conductores. Los roles privilegiados se
 // administran fuera de este endpoint.
-app.post('/registro', async (req, res) => {
+app.post('/registro', limiteAutenticacion, async (req, res) => {
   try {
     const { nombre, correo, contrasena } = req.body;
     if (!nombre || !correo || !contrasena) {
@@ -90,7 +140,7 @@ app.post('/registro', async (req, res) => {
   }
 });
 
-app.post('/login', async (req, res) => {
+app.post('/login', limiteAutenticacion, async (req, res) => {
   try {
     const { correo, contrasena } = req.body;
 
@@ -238,7 +288,7 @@ app.get('/recorridos', verificarToken, async (req, res) => {
 // Si trae recorrido_id, el incidente queda ligado al recorrido (así aparece en el
 // mapa y cuenta para el nivel de seguridad) y se avisa en tiempo real a los
 // supervisores y se evalúan los eventos críticos de la Historia 21.
-app.post('/incidentes', async (req, res) => {
+app.post('/incidentes', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
     const { imagen, tipo, nivel_riesgo, recorrido_id } = req.body;
 
@@ -289,7 +339,7 @@ app.post('/incidentes', async (req, res) => {
 // Recibe una lectura de sensor (velocidad, aceleracion) desde el simulador
 const UMBRAL_FRENADA_BRUSCA = -3;
 
-app.post('/lecturas', async (req, res) => {
+app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
     const { velocidad, aceleracion, recorrido_id, conductor_id } = req.body;
 
@@ -410,7 +460,7 @@ app.get('/recorridos/:id/nivel-seguridad', verificarToken, async (req, res) => {
 });
 
 // Recibe coordenadas GPS y las guarda como punto geografico (PostGIS)
-app.post('/gps', async (req, res) => {
+app.post('/gps', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
     const { lat, lng, recorrido_id } = req.body;
 
@@ -456,10 +506,6 @@ app.get('/recorridos/:id/gps', verificarToken, async (req, res) => {
     console.error(error);
     res.status(500).json({ error: error.message });
   }
-});
-
-app.get('/prueba-simple', (req, res) => {
-  res.json({ funciona: true });
 });
 
 // HU-13: Historial de incidentes con filtros (conductor, vehiculo, fechas)
@@ -518,6 +564,17 @@ app.get('/incidentes/historial', verificarToken, async (req, res) => {
 app.get('/reportes/nivel-seguridad/:conductor_id', verificarToken, async (req, res) => {
   try {
     const { conductor_id } = req.params;
+
+    if (!esUuid(conductor_id)) {
+      return res.status(400).json({ error: 'conductor_id no es un UUID válido' });
+    }
+    // Un conductor solo puede ver su propio nivel de seguridad.
+    if (req.usuario.rol === 'conductor') {
+      const propio = await obtenerConductorUsuario(prisma, req.usuario);
+      if (!propio || propio.id !== conductor_id) {
+        return res.status(403).json({ error: 'No tienes acceso a este conductor' });
+      }
+    }
 
     const resultado = await prisma.$queryRaw`
       SELECT
@@ -627,7 +684,7 @@ function calcularNivelSeguridad(lecturas) {
   return { nivel, excesosVelocidad, frenadasBruscas };
 }
 
-app.get('/comparacion/nivel-seguridad', verificarToken, async (req, res) => {
+app.get('/comparacion/nivel-seguridad', verificarToken, verificarRol('administrador', 'gerente', 'supervisor'), async (req, res) => {
   try {
     const por = req.query.por || 'conductor';
 
@@ -984,7 +1041,7 @@ app.post('/reportes/generar-ahora', verificarToken, requireRol('admin'),
 });
 
 // Consulta de reportes por período (sin exportar archivo, solo JSON)
-app.get('/reportes/periodico', verificarToken, async (req, res) => {
+app.get('/reportes/periodico', verificarToken, verificarRol('administrador', 'gerente', 'supervisor'), async (req, res) => {
   try {
     const { conductor_id, desde, hasta } = req.query;
     const where = {};

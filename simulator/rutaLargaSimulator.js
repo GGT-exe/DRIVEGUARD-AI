@@ -1,5 +1,10 @@
 const axios = require('axios');
 
+// US-28: los endpoints de ingesta exigen la clave del simulador.
+// Defínela antes de ejecutar:  $env:SIMULATOR_API_KEY="<la misma que en Render>"
+const API_URL = process.env.API_URL || 'http://localhost:4000';
+const CABECERAS = { headers: { 'x-api-key': process.env.SIMULATOR_API_KEY || '' } };
+
 // IMPORTANTE: mismo recorrido_id que usas en Mapa.jsx y en tus pruebas
 const RECORRIDO_ID = 'd982b26e-5a7f-4238-9b4e-2d0ec08e2257';
 
@@ -46,7 +51,7 @@ async function generarRutaLarga() {
     };
 
     try {
-      await axios.post('http://localhost:4000/gps', punto);
+      await axios.post(`${API_URL}/gps`, punto, CABECERAS);
       if (i % 20 === 0) {
         console.log(`Punto ${i + 1}/${CANTIDAD_PUNTOS} enviado:`, punto);
       }

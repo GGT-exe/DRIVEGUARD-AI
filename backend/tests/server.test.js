@@ -3,6 +3,9 @@
 
 process.env.JWT_SECRET = 'secreto-de-prueba';
 process.env.PORT = '0';
+process.env.RATE_LIMIT_DISABLED = '1';
+process.env.SIMULATOR_API_KEY = 'clave-simulador-de-prueba';
+const CLAVE_SIM = { 'x-api-key': 'clave-simulador-de-prueba' };
 delete process.env.NODE_ENV;
 delete process.env.SMTP_HOST;
 
@@ -31,7 +34,7 @@ async function login(correo, contrasena) {
 }
 
 async function lectura(cuerpo) {
-  const r = await pedir(url, '/lecturas', { metodo: 'POST', cuerpo: { recorrido_id: REC, conductor_id: COND, ...cuerpo } });
+  const r = await pedir(url, '/lecturas', { metodo: 'POST', headers: CLAVE_SIM, cuerpo: { recorrido_id: REC, conductor_id: COND, ...cuerpo } });
   await esperar(40); // la evaluación de notificaciones corre en segundo plano
   return r;
 }
@@ -202,18 +205,18 @@ test('POST /incidentes (cámara): sin recorrido se guarda; con recorrido queda l
   const REC_CAM = 'd4444444-4444-4444-8444-444444444444';
   fake.tablas.recorridos.push({ id: REC_CAM, conductor_id: COND, fecha_inicio: new Date(), conductores: { nombre: 'Carlos Pérez' } });
 
-  const sin = await pedir(url, '/incidentes', { metodo: 'POST', cuerpo: { imagen: 'data:image/png;base64,AAA', tipo: 'accidente', nivel_riesgo: 'alto' } });
+  const sin = await pedir(url, '/incidentes', { metodo: 'POST', headers: CLAVE_SIM, cuerpo: { imagen: 'data:image/png;base64,AAA', tipo: 'accidente', nivel_riesgo: 'alto' } });
   assert.equal(sin.status, 200);
   assert.equal(sin.json.tipo, 'accidente');
   assert.equal(sin.json.recorrido_id, null);
 
-  const con = await pedir(url, '/incidentes', { metodo: 'POST', cuerpo: { imagen: 'data:image/png;base64,AAA', tipo: 'accidente', nivel_riesgo: 'alto', recorrido_id: REC_CAM } });
+  const con = await pedir(url, '/incidentes', { metodo: 'POST', headers: CLAVE_SIM, cuerpo: { imagen: 'data:image/png;base64,AAA', tipo: 'accidente', nivel_riesgo: 'alto', recorrido_id: REC_CAM } });
   assert.equal(con.status, 200);
   assert.equal(con.json.recorrido_id, REC_CAM);
   await esperar(40);
   assert.equal(fake.tablas.incidentes.filter((i) => i.recorrido_id === REC_CAM).length, 1);
 
-  const mala = await pedir(url, '/incidentes', { metodo: 'POST', cuerpo: { tipo: 'accidente', recorrido_id: 'no-es-uuid' } });
+  const mala = await pedir(url, '/incidentes', { metodo: 'POST', headers: CLAVE_SIM, cuerpo: { tipo: 'accidente', recorrido_id: 'no-es-uuid' } });
   assert.equal(mala.status, 400);
 });
 
@@ -222,4 +225,25 @@ test('GET /incidentes/historial valida conductor_id y fechas antes de consultar 
   assert.equal((await pedir(url, '/incidentes/historial?conductor_id=no-es-uuid', { token: sara })).status, 400);
   assert.equal((await pedir(url, '/incidentes/historial?fecha_inicio=ayer', { token: sara })).status, 400);
   assert.equal((await pedir(url, '/incidentes/historial?fecha_fin=31-31-2026', { token: sara })).status, 400);
+});
+
+test('US-28: /lecturas, /incidentes y /gps rechazan peticiones sin credenciales o con clave incorrecta', async () => {
+  for (const ruta of ['/lecturas', '/incidentes', '/gps']) {
+    assert.equal((await pedir(url, ruta, { metodo: 'POST', cuerpo: {} })).status, 401, ruta + ' sin credenciales');
+    const mala = await pedir(url, ruta, { metodo: 'POST', headers: { 'x-api-key': 'incorrecta' }, cuerpo: {} });
+    assert.equal(mala.status, 401, ruta + ' con clave incorrecta');
+  }
+});
+
+test('US-28: /prueba-simple ya no existe y /test-alerta exige administrador', async () => {
+  assert.equal((await pedir(url, '/prueba-simple')).status, 404);
+  assert.equal((await pedir(url, '/test-alerta/x', { metodo: 'POST' })).status, 401);
+  const sup = (await login('sara@test.co', 'Clave123!')).json.token;
+  assert.equal((await pedir(url, '/test-alerta/x', { metodo: 'POST', token: sup })).status, 403);
+});
+
+test('US-28: helmet agrega cabeceras de seguridad', async () => {
+  const r = await fetch(url + '/');
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r.headers.get('x-powered-by'), null);
 });

@@ -1,6 +1,8 @@
 import { useNotificaciones } from '../contextoNotificaciones'
 import { colorNivel, etiquetaTipo, formatearHora, iniciales, leerJson, rangoFechas, riesgoDe } from '../datos'
 import { useCarga } from '../useCarga'
+import { obtenerUsuario } from '../../api'
+import { rolDe, ROLES } from '../roles'
 import { useDatosMapa } from '../mapaDatos'
 import ListaAlertas from '../ListaAlertas'
 import MapaIncidentes from '../MapaIncidentes'
@@ -29,7 +31,11 @@ export default function VistaInicio({ rango, onIrA }) {
   const resumen = useCarga(async () => {
     const { desde, hasta, hastaISO } = rangoFechas(rango)
     const [comparacion, historial, recorridos] = await Promise.all([
-      leerJson(`/comparacion/nivel-seguridad?por=conductor&fecha_inicio=${desde}&fecha_fin=${hasta}`),
+      // US-28: el comparativo ahora es solo para supervisor/gerente/administrador;
+      // al conductor se le deja el resumen sin esa tarjeta en vez de un error 403.
+      rolDe(obtenerUsuario()) === ROLES.CONDUCTOR
+        ? Promise.resolve({ resultados: [] })
+        : leerJson(`/comparacion/nivel-seguridad?por=conductor&fecha_inicio=${desde}&fecha_fin=${hasta}`),
       leerJson(`/incidentes/historial?fecha_inicio=${desde}&fecha_fin=${encodeURIComponent(hastaISO)}`),
       leerJson('/recorridos?limite=100'),
     ])

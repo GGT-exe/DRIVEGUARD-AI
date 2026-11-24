@@ -32,7 +32,10 @@ const SEVERIDAD = {
 function initSockets(httpServer) {
   io = new Server(httpServer, {
     cors: {
-      origin: "*", // TODO: restringir al dominio del frontend en producción
+      // US-28: en producción define CORS_ORIGIN (dominios separados por coma).
+      origin: (process.env.CORS_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean).length
+        ? (process.env.CORS_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean)
+        : "*",
       methods: ["GET", "POST"],
     },
   });

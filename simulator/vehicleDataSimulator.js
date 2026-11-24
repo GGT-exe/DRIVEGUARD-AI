@@ -1,5 +1,10 @@
 const axios = require('axios');
 
+// US-28: los endpoints de ingesta exigen la clave del simulador.
+// Defínela antes de ejecutar:  $env:SIMULATOR_API_KEY="<la misma que en Render>"
+const API_URL = process.env.API_URL || 'http://localhost:4000';
+const CABECERAS = { headers: { 'x-api-key': process.env.SIMULATOR_API_KEY || '' } };
+
 let velocidadActual = 60;
 
 // ID real del conductor asociado al recorrido que se está simulando.
@@ -54,7 +59,7 @@ setInterval(async () => {
     console.log('Generado:', dato);
 
     try {
-        await axios.post('http://localhost:4000/lecturas', dato);
+        await axios.post(`${API_URL}/lecturas`, dato, CABECERAS);
         console.log('Enviado al backend correctamente');
     } catch (error) {
         console.error('Error al enviar al backend:', error.message);
