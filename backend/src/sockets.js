@@ -1,109 +1,133 @@
 // sockets.js
 // Historia 11 — Alerta inmediata al conductor ante situación de riesgo
 // Historia 12 — Notificación en tiempo real al supervisor de flota
+// US-34 — Varias flotas sin mezclar alertas.
 //
-// Este módulo configura el canal de tiempo real (Socket.io): cuando se
-// detecta un evento de riesgo, avisa al conductor específico (room
-// conductor:<id>) y, al mismo tiempo, a todos los supervisores conectados
-// (room "supervisores").
+// Salas:
+//   conductor:<id>   el conductor recibe solo sus alertas ("alerta")
+//   flota:<id>       supervisores/gerentes asignados a esa flota ("alerta_flota", "notificacion")
+//   flota:todas      administradores y usuarios sin flota asignada: ven todas las flotas
+//
+// El supervisor se registra enviando su token JWT: así el servidor sabe a qué
+// flota pertenece y nadie puede escuchar las alertas de otra flota.
 
 const { Server } = require("socket.io");
-const { randomUUID } = require("crypto"); // NUEVO — para dar un id único a cada alerta
+const { randomUUID } = require("crypto");
+const jwt = require("jsonwebtoken");
+const { esUuid } = require("./validaciones");
 
 let io;
+let prismaRef = null;
 
-/**
- * Niveles de severidad que va a manejar la Historia 11.
- * (Se terminan de definir el miércoles, pero dejamos la base lista.)
- */
 const SEVERIDAD = {
   LEVE: "leve",
   MODERADA: "moderada",
   GRAVE: "grave",
 };
 
+const SALA_TODAS = "flota:todas";
+
+// Caché conductor → flota (US-34: evita una consulta por cada alerta).
+const CACHE_MS = 5 * 60 * 1000;
+const cacheFlotas = new Map();
+
+function limpiarCacheFlotas() {
+  cacheFlotas.clear();
+}
+
+async function flotaDeConductor(conductorId) {
+  if (!esUuid(conductorId) || !prismaRef) return null;
+  const guardado = cacheFlotas.get(conductorId);
+  if (guardado && Date.now() - guardado.en < CACHE_MS) return guardado.flota;
+  const c = await prismaRef.conductores.findUnique({ where: { id: conductorId }, select: { flota_id: true } });
+  const flota = c?.flota_id || null;
+  cacheFlotas.set(conductorId, { flota, en: Date.now() });
+  return flota;
+}
+
+/** Salas de supervisión que deben recibir un evento de esa flota. */
+function salasSupervision(flotaId) {
+  return flotaId ? [SALA_TODAS, `flota:${flotaId}`] : [SALA_TODAS];
+}
+
+/** Sala a la que entra un usuario del dashboard según su token. */
+function salaParaUsuario(payload) {
+  const rol = String(payload?.rol || "").toLowerCase();
+  if (rol === "admin" || rol === "administrador" || !payload?.flota_id) return SALA_TODAS;
+  return `flota:${payload.flota_id}`;
+}
+
+function origenesPermitidos() {
+  const lista = (process.env.CORS_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean);
+  return lista.length ? lista : "*";
+}
+
 /**
- * Inicializa Socket.io sobre el servidor HTTP existente de Express.
- * Llamar UNA sola vez desde el archivo principal del servidor (ver ejemplo
- * de integración más abajo).
- *
- * @param {import("http").Server} httpServer  El servidor creado con http.createServer(app)
+ * Inicializa Socket.io sobre el servidor HTTP de Express. Llamar una sola vez.
+ * @param {import("http").Server} httpServer
+ * @param {{ prisma?: object }} [opciones]  prisma se usa para saber la flota de cada conductor
  */
-function initSockets(httpServer) {
-  io = new Server(httpServer, {
-    cors: {
-      // US-28: en producción define CORS_ORIGIN (dominios separados por coma).
-      origin: (process.env.CORS_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean).length
-        ? (process.env.CORS_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean)
-        : "*",
-      methods: ["GET", "POST"],
-    },
-  });
+function initSockets(httpServer, { prisma } = {}) {
+  prismaRef = prisma || null;
+  io = new Server(httpServer, { cors: { origin: origenesPermitidos(), methods: ["GET", "POST"] } });
 
   io.on("connection", (socket) => {
-    console.log(`[sockets] Cliente conectado: ${socket.id}`);
-
-    // El cliente (app/dashboard del conductor) debe unirse a su propia
-    // "room" enviando su ID de conductor apenas conecta.
     socket.on("registrar_conductor", (conductorId) => {
+      if (typeof conductorId !== "string" || conductorId.length > 64) return;
       socket.join(`conductor:${conductorId}`);
-      console.log(`[sockets] Conductor ${conductorId} unido a su canal`);
     });
 
-    // Historia 12 — el dashboard del supervisor se une a la room "supervisores"
-    // para recibir todas las alertas de la flota, sin importar el conductor.
-    socket.on("registrar_supervisor", () => {
-      socket.join("supervisores");
-      console.log(`[sockets] Supervisor conectado: ${socket.id}`);
-    });
-
-    socket.on("disconnect", () => {
-      console.log(`[sockets] Cliente desconectado: ${socket.id}`);
+    // El dashboard envía su token. Sin token válido no recibe alertas de flota.
+    socket.on("registrar_supervisor", (token) => {
+      try {
+        if (!token) throw new Error("Falta el token");
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+        if (String(payload.rol).toLowerCase() === "conductor") throw new Error("Rol sin acceso a la flota");
+        const sala = salaParaUsuario(payload);
+        socket.join(sala);
+        socket.emit("registrado", { sala });
+      } catch (error) {
+        socket.emit("registro_rechazado", { error: error.message });
+      }
     });
   });
 
-  console.log("[sockets] Canal de alertas en tiempo real listo");
+  console.log("[sockets] Canal de alertas en tiempo real listo (salas por flota)");
   return io;
 }
 
 /**
- * Envía una alerta a un conductor específico Y, al mismo tiempo, notifica
- * a todos los supervisores conectados (Historia 11 + Historia 12).
- * Esta es la función que llama la lógica de detección de riesgo cada vez
- * que se detecta un evento.
- *
- * @param {string} conductorId
- * @param {{ severidad: string, mensaje: string, tipo?: string }} alerta
+ * Envía una alerta al conductor y a los supervisores de SU flota (y a flota:todas).
  */
 function emitirAlerta(conductorId, alerta) {
   if (!io) {
     throw new Error("Socket.io no ha sido inicializado. Llama a initSockets() primero.");
   }
-
-  const payload = {
-    ...alerta,
-    alertaId: randomUUID(), // NUEVO — permite detectar duplicados en pruebas de carga
-    timestamp: new Date().toISOString(),
-  };
-
-  // Historia 11 — al conductor específico
+  const payload = { ...alerta, alertaId: randomUUID(), timestamp: new Date().toISOString() };
   io.to(`conductor:${conductorId}`).emit("alerta", payload);
 
-  // Historia 12 — a todos los supervisores de flota, incluyendo qué conductor la generó
-  io.to("supervisores").emit("alerta_flota", { conductorId, ...payload });
-
-  console.log(`[sockets] Alerta enviada a conductor ${conductorId} y a supervisores:`, alerta);
+  flotaDeConductor(conductorId)
+    .catch(() => null)
+    .then((flotaId) => {
+      io.to(salasSupervision(flotaId)).emit("alerta_flota", { conductorId, flotaId, ...payload });
+    });
+  return payload;
 }
 
-/**
- * Historia 21 — avisa en tiempo real a los supervisores conectados de una
- * notificación crítica (ya guardada en la base de datos). Si Socket.io aún
- * no está inicializado simplemente no hace nada: la notificación igual
- * queda guardada y se verá al abrir el centro de notificaciones.
- */
+/** Historia 21 — notificación crítica (ya guardada) a los supervisores de la flota. */
 function emitirNotificacion(notificacion) {
   if (!io) return;
-  io.to("supervisores").emit("notificacion", notificacion);
+  flotaDeConductor(notificacion?.conductor_id)
+    .catch(() => null)
+    .then((flotaId) => io.to(salasSupervision(flotaId)).emit("notificacion", notificacion));
 }
 
-module.exports = { initSockets, emitirAlerta, emitirNotificacion, SEVERIDAD };
+module.exports = {
+  initSockets,
+  emitirAlerta,
+  emitirNotificacion,
+  salasSupervision,
+  salaParaUsuario,
+  limpiarCacheFlotas,
+  SEVERIDAD,
+};

@@ -17,6 +17,11 @@ const DEFAULTS = {
   incidentes: () => ({ recorrido_id: null, tipo: null, nivel_riesgo: null, imagen_url: null, fecha: new Date() }),
   recorridos: () => ({ conductor_id: null, vehiculo_id: null, fecha_inicio: new Date() }),
   reportes_seguridad: () => ({}),
+  // US-31 / US-34 / US-38
+  envios_reporte: () => ({ fecha: new Date(), destinatarios: null, detalle: null }),
+  clasificaciones_ia: () => ({ fecha: new Date() }),
+  flotas: () => ({ descripcion: null, fecha_registro: new Date() }),
+  vehiculos: () => ({ flota_id: null, fecha_registro: new Date() }),
 };
 
 function cumple(valor, condicion) {

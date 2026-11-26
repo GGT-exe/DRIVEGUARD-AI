@@ -4,7 +4,11 @@
   "description": "Backend de DriveGuard AI",
   "main": "index.js",
   "scripts": {
-    "test": "node --test --test-force-exit"
+    "test": "node --test --test-force-exit",
+    "db:push": "prisma db push",
+    "sembrar:flotas": "node scripts/sembrar-flotas-prueba.js",
+    "carga:flotas": "node scripts/prueba-carga-flotas.js",
+    "medir": "node scripts/medir-endpoints.js"
   },
   "keywords": [],
   "author": "",

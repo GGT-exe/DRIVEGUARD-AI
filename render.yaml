@@ -30,3 +30,19 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
+      # US-38: IA con Gemini (la clave se pone a mano en Environment)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      - key: IA_PROVEEDOR
+        value: auto
+      # US-31: reporte automático por correo (lunes 7:00, hora de Colombia)
+      - key: REPORTE_AUTOMATICO_CRON
+        value: "0 7 * * 1"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

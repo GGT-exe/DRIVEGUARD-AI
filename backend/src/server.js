@@ -28,6 +28,18 @@ const { crearRutasNotificaciones } = require('./rutasNotificaciones'); // Histor
 const { crearRutasAuditoria } = require('./rutasAuditoria');          // Historia 23
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
+const { crearRutasRanking } = require('./ranking');                             // US-30
+const { crearRutasReportesAutomaticos, enviarReporteAutomatico } = require('./reportesAutomaticos'); // US-31
+const { transportePorDefecto } = require('./correo');                           // US-31
+const { clasificarRecorrido, estadoIa } = require('./iaRiesgo');                // US-32 / US-38
+const { crearRutasFlotas } = require('./rutasFlotas');                          // US-34
+
+// US-34: un usuario asignado a una flota (que no sea administrador) solo ve esa flota.
+function flotaDelUsuario(usuario) {
+  const rol = String(usuario?.rol || '').toLowerCase();
+  if (rol === 'admin' || rol === 'administrador') return null;
+  return usuario?.flota_id || null;
+}
 
 async function obtenerConductorUsuario(prisma, usuario) {
   if (usuario?.rol !== 'conductor') return null;
@@ -77,7 +89,8 @@ const limiteAutenticacion = rateLimit({
 // Rutas que alimenta el simulador/sensores: más holgado, pero también limitado.
 const limiteSimulador = rateLimit({
   windowMs: 60 * 1000,
-  limit: 1200,
+  // US-34: con varias flotas detrás de una misma IP el límite se sube con RATE_LIMIT_SIMULADOR.
+  limit: Number(process.env.RATE_LIMIT_SIMULADOR || 1200),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skip: () => !limitesActivos,
@@ -85,7 +98,7 @@ const limiteSimulador = rateLimit({
 });
 app.use(limiteGeneral);
 
-initSockets(server); // deja el canal de Socket.io activo sobre el mismo servidor
+initSockets(server, { prisma }); // Socket.io con salas por flota (US-34)
 
 // Solo para pruebas: deshabilitada en producción y limitada a administradores.
 const bloquearEnProduccion = (req, res, next) =>
@@ -172,7 +185,7 @@ app.post('/login', limiteAutenticacion, async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: usuario.id, correo: usuario.correo, rol: usuario.rol },
+      { id: usuario.id, correo: usuario.correo, rol: usuario.rol, flota_id: usuario.flota_id || null },
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
@@ -182,7 +195,7 @@ app.post('/login', limiteAutenticacion, async (req, res) => {
 
     res.json({
       token,
-      usuario: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, rol: usuario.rol }
+      usuario: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, rol: usuario.rol, flota_id: usuario.flota_id || null }
     });
   } catch (error) {
     console.error(error);
@@ -195,6 +208,15 @@ app.use(crearRutasNotificaciones({ prisma, verificarToken }));
 
 // Historia 23 — historial de auditoría (GET /auditoria) y lista de usuarios para el filtro
 app.use(crearRutasAuditoria({ prisma, verificarToken, verificarRol }));
+
+// US-30 — ranking y tendencias de riesgo por conductor (gerente / administrador)
+app.use(crearRutasRanking({ prisma, verificarToken, verificarRol }));
+
+// US-31 — reporte de la flota en PDF/Excel, suscripción por correo e historial de envíos
+app.use(crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, obtenerTransporte: transportePorDefecto }));
+
+// US-34 — flotas
+app.use(crearRutasFlotas({ prisma, verificarToken, verificarRol }));
 
 // Lista los umbrales configurables para cualquier usuario autenticado.
 app.get('/configuracion', verificarToken, async (req, res) => {
@@ -249,9 +271,10 @@ app.put('/configuracion/:clave', verificarToken, verificarRol('administrador'), 
 app.get('/conductores', verificarToken, async (req, res) => {
   try {
     const conductor = await obtenerConductorUsuario(prisma, req.usuario);
+    const flota = flotaDelUsuario(req.usuario);
     const where = req.usuario.rol === 'conductor'
       ? conductor ? { id: conductor.id } : { id: '__sin_conductor__' }
-      : undefined;
+      : flota ? { flota_id: flota } : undefined;
     const conductores = await prisma.conductores.findMany({
       where,
       select: { id: true, nombre: true },
@@ -269,9 +292,10 @@ app.get('/recorridos', verificarToken, async (req, res) => {
     const limite = enteroAcotado(req.query.limite, 100, 1, 500);
     const pagina = enteroAcotado(req.query.pagina, 1, 1, 1000000);
     const conductor = await obtenerConductorUsuario(prisma, req.usuario);
+    const flota = flotaDelUsuario(req.usuario);
     const where = req.usuario.rol === 'conductor'
       ? conductor ? { conductor_id: conductor.id } : { conductor_id: '__sin_conductor__' }
-      : undefined;
+      : flota ? { conductores: { flota_id: flota } } : undefined;
     const recorridos = await prisma.recorridos.findMany({
       where,
       orderBy: { fecha_inicio: 'desc' },
@@ -433,28 +457,73 @@ app.get('/recorridos/:id/nivel-seguridad', verificarToken, async (req, res) => {
       });
     }
 
-    const UMBRAL_NIVEL_BAJO = 50;
-    const UMBRAL_INCIDENTES = 3;
-
-    const comportamientoAnormal =
-      estado.nivel_seguridad < UMBRAL_NIVEL_BAJO || estado.total_incidentes >= UMBRAL_INCIDENTES;
-
-    let clasificacion;
-    if (comportamientoAnormal) clasificacion = 'anormal';
-    else if (estado.total_incidentes > 0) clasificacion = 'riesgo_aislado';
-    else clasificacion = 'normal';
+    // US-38: la clasificación la hace la IA (Gemini, con respaldo en el modelo
+    // local v2). Con IA_PROVEEDOR=formula vuelve al cálculo anterior.
+    const ia = await clasificarRecorrido(prisma, id, { estado });
+    const clasificacion = ia.riesgoso ? 'anormal' : estado.total_incidentes > 0 ? 'riesgo_aislado' : 'normal';
 
     res.json({
       recorrido_id: id,
       total_lecturas: estado.total_lecturas,
       excesos_velocidad: estado.excesos_velocidad,
       frenadas_bruscas: estado.frenadas_bruscas,
-      nivel_seguridad: estado.nivel_seguridad,
+      nivel_seguridad: ia.nivel_seguridad,
+      nivel_formula: estado.nivel_seguridad,
       total_incidentes: estado.total_incidentes,
-      comportamiento_anormal: comportamientoAnormal,
-      clasificacion: clasificacion
+      comportamiento_anormal: ia.riesgoso,
+      clasificacion,
+      ia: {
+        fuente: ia.fuente,
+        modelo: ia.modelo,
+        nivel_riesgo: ia.nivel_riesgo,
+        confianza: ia.confianza,
+        explicacion: ia.explicacion,
+        respaldo: ia.respaldo,
+      },
     });
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// US-38 — estado del proveedor de IA (admin) y clasificación de los recorridos recientes
+app.get('/ia/estado', verificarToken, verificarRol('administrador'), (req, res) => {
+  res.json(estadoIa());
+});
+
+app.get('/ia/recorridos-recientes', verificarToken, verificarRol('supervisor', 'gerente', 'administrador'), async (req, res) => {
+  try {
+    const limite = enteroAcotado(req.query.limite, 6, 1, 12);
+    const flota = flotaDelUsuario(req.usuario);
+    const recorridos = await prisma.recorridos.findMany({
+      where: flota ? { conductores: { flota_id: flota } } : undefined,
+      orderBy: { fecha_inicio: 'desc' },
+      take: limite,
+      select: { id: true, conductor_id: true, fecha_inicio: true, fecha_fin: true, conductores: { select: { nombre: true } } },
+    });
+    const resultados = [];
+    // En serie (no en paralelo) para respetar el cupo por minuto de Gemini.
+    for (const r of recorridos) {
+      const estado = await calcularEstadoRecorrido(prisma, r.id);
+      if (estado.total_lecturas === 0) {
+        resultados.push({ recorrido_id: r.id, conductor: r.conductores?.nombre || null, fecha_inicio: r.fecha_inicio, en_curso: !r.fecha_fin, ia: null });
+        continue;
+      }
+      const ia = await clasificarRecorrido(prisma, r.id, { estado });
+      resultados.push({
+        recorrido_id: r.id,
+        conductor: r.conductores?.nombre || null,
+        fecha_inicio: r.fecha_inicio,
+        en_curso: !r.fecha_fin,
+        total_lecturas: estado.total_lecturas,
+        total_incidentes: estado.total_incidentes,
+        nivel_formula: estado.nivel_seguridad,
+        ia,
+      });
+    }
+    res.json({ proveedor: estadoIa().proveedor, resultados });
+  } catch (error) {
+    console.error(error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -528,6 +597,11 @@ app.get('/incidentes/historial', verificarToken, async (req, res) => {
     if (req.usuario.rol === 'conductor') {
       condiciones.push(`r.conductor_id = (SELECT id FROM conductores WHERE correo = $${idx++})`);
       valores.push(req.usuario.correo);
+    }
+    const flotaUsuario = flotaDelUsuario(req.usuario); // US-34
+    if (flotaUsuario) {
+      condiciones.push(`c.flota_id = $${idx++}::uuid`);
+      valores.push(flotaUsuario);
     }
 
     // Prisma envía los parámetros como texto: PostgreSQL necesita la conversión
@@ -717,6 +791,8 @@ app.get('/comparacion/nivel-seguridad', verificarToken, verificarRol('administra
     }
 
     const where = Object.keys(filtroFecha).length > 0 ? { fecha_inicio: filtroFecha } : {};
+    const flotaComparacion = flotaDelUsuario(req.usuario); // US-34
+    if (flotaComparacion) where.conductores = { flota_id: flotaComparacion };
 
     const recorridos = await prisma.recorridos.findMany({
       where,
@@ -1025,7 +1101,16 @@ async function generarReportesSemanal() {
 }
 
 // Todos los lunes a las 6am genera el reporte semanal automáticamente
-cron.schedule('0 6 * * 1', generarReportesSemanal);
+cron.schedule('0 6 * * 1', generarReportesSemanal, { timezone: process.env.TZ_REPORTES || 'America/Bogota' });
+
+// US-31 — reporte de la flota en PDF y Excel, enviado por correo a quienes lo pidieron.
+// Por defecto los lunes a las 7:00 (hora de Colombia). Se cambia con REPORTE_AUTOMATICO_CRON.
+if (process.env.REPORTE_AUTOMATICO_CRON !== 'off') {
+  cron.schedule(process.env.REPORTE_AUTOMATICO_CRON || '0 7 * * 1', () => {
+    enviarReporteAutomatico(prisma, { transporte: transportePorDefecto(), origen: 'automatico' })
+      .catch((error) => manejarError(error, 'reporte automático'));
+  }, { timezone: process.env.TZ_REPORTES || 'America/Bogota' });
+}
 
 // Forzar la generación manualmente (pruebas / admin)
 app.post('/reportes/generar-ahora', verificarToken, requireRol('admin'),

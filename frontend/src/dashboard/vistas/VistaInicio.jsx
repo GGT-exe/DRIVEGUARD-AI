@@ -6,6 +6,7 @@ import { rolDe, ROLES } from '../roles'
 import { useDatosMapa } from '../mapaDatos'
 import ListaAlertas from '../ListaAlertas'
 import MapaIncidentes from '../MapaIncidentes'
+import PanelClasificacionIa from '../PanelClasificacionIa'
 
 const CIRC = 194.8
 
@@ -26,6 +27,7 @@ function Gauge({ valor }) {
 
 export default function VistaInicio({ rango, onIrA }) {
   const { items, noLeidas, conductores } = useNotificaciones()
+  const esConductor = rolDe(obtenerUsuario()) === ROLES.CONDUCTOR
   const mapa = useDatosMapa()
 
   const resumen = useCarga(async () => {
@@ -110,6 +112,20 @@ export default function VistaInicio({ rango, onIrA }) {
           <ListaAlertas conAcciones={false} />
         </div>
       </section>
+
+      {!esConductor && (
+        <section className="grid">
+          <PanelClasificacionIa />
+          <div className="panel">
+            <div className="panel-head"><h2>Cómo se clasifica el riesgo</h2></div>
+            <div style={{ padding: 16 }} className="alert-sub">
+              Cada recorrido lo clasifica un modelo de inteligencia artificial (Gemini). La barra muestra qué tan
+              seguro está el modelo de su respuesta. Si Gemini no responde, se usa el modelo local entrenado con los
+              datos del sistema y se marca como «respaldo».
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="grid">
         <div className="panel">

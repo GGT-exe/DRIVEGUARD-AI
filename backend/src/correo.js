@@ -77,4 +77,4 @@ async function enviarCorreoNotificacion(prisma, notificacion, { transporte } = {
   }
 }
 
-module.exports = { enviarCorreoNotificacion, obtenerDestinatarios, ROLES_DESTINATARIOS };
+module.exports = { enviarCorreoNotificacion, obtenerDestinatarios, transportePorDefecto, ROLES_DESTINATARIOS };

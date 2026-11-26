@@ -14,6 +14,8 @@ import { ETIQUETA_ROL, pestanasPara, rolDe } from './roles'
 import VistaAlertas from './vistas/VistaAlertas'
 import VistaCamara from './vistas/VistaCamara'
 import VistaComparativo from './vistas/VistaComparativo'
+import VistaFlotas from './vistas/VistaFlotas'
+import VistaRanking from './vistas/VistaRanking'
 import VistaHistorial from './vistas/VistaHistorial'
 import VistaInicio from './vistas/VistaInicio'
 import VistaMapa from './vistas/VistaMapa'
@@ -71,10 +73,12 @@ function Contenido({ usuario }) {
     mapa: <VistaMapa />,
     alertas: <VistaAlertas />,
     historial: <VistaHistorial />,
+    ranking: <VistaRanking />,
     comparativo: <VistaComparativo />,
     reportes: <VistaReportes usuario={usuario} />,
     umbrales: <ConfiguracionUmbrales />,
     auditoria: <HistorialAuditoria />,
+    flotas: <VistaFlotas />,
     usuarios: <VistaUsuarios />,
   }[pestana.id]
 

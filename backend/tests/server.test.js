@@ -8,6 +8,10 @@ process.env.SIMULATOR_API_KEY = 'clave-simulador-de-prueba';
 const CLAVE_SIM = { 'x-api-key': 'clave-simulador-de-prueba' };
 delete process.env.NODE_ENV;
 delete process.env.SMTP_HOST;
+// US-38: estas pruebas fijan la fórmula (modelo v1) para comparar números exactos;
+// la IA (Gemini y modelo local) se prueba aparte en iaRiesgo.test.js.
+process.env.IA_PROVEEDOR = 'formula';
+process.env.REPORTE_AUTOMATICO_CRON = 'off';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -159,9 +163,18 @@ test('nivel-seguridad mantiene el formato de respuesta y los números (H27)', as
     excesos_velocidad: 0,
     frenadas_bruscas: 6,
     nivel_seguridad: 40,
+    nivel_formula: 40,
     total_incidentes: 6,
     comportamiento_anormal: true,
     clasificacion: 'anormal',
+    ia: {
+      fuente: 'formula',
+      modelo: 'v1',
+      nivel_riesgo: 'medio',
+      confianza: null,
+      explicacion: 'Fórmula fija: 100 - 5 × 0 excesos - 10 × 6 frenadas.',
+      respaldo: false,
+    },
   });
 
   const vacio = await pedir(url, '/recorridos/b9999999-9999-4999-8999-999999999999/nivel-seguridad', { token: sara });

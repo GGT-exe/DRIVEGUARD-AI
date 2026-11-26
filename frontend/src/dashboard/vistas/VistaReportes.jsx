@@ -4,6 +4,82 @@ import { descargarArchivo, formatearFechaHora, leerJson } from '../datos'
 import { useCarga } from '../useCarga'
 import { rolDe, ROLES } from '../roles'
 
+const ESTADO_ENVIO = {
+  enviado: { texto: 'Enviado', badge: 'ok' },
+  sin_destinatarios: { texto: 'Sin destinatarios', badge: 'warn' },
+  smtp_no_configurado: { texto: 'Correo no configurado', badge: 'warn' },
+  error: { texto: 'Error', badge: 'bad' },
+}
+
+// US-31 — reporte de la flota (PDF/Excel), suscripción por correo e historial de envíos.
+function ReporteAutomatico({ esAdmin }) {
+  const suscripcion = useCarga(() => leerJson('/reportes/suscripcion'), [])
+  const envios = useCarga(() => leerJson('/reportes/envios'), [])
+  const [trabajando, setTrabajando] = useState(false)
+  const [mensaje, setMensaje] = useState(null)
+
+  const correr = async (accion, textoOk) => {
+    setTrabajando(true)
+    setMensaje(null)
+    try {
+      const r = await accion()
+      setMensaje({ tipo: 'ok', texto: typeof textoOk === 'function' ? textoOk(r) : textoOk })
+      suscripcion.recargar()
+      envios.recargar()
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: err.message })
+    } finally {
+      setTrabajando(false)
+    }
+  }
+
+  const recibe = Boolean(suscripcion.datos?.recibir_reportes)
+  const lista = Array.isArray(envios.datos) ? envios.datos : []
+
+  return (
+    <div className="panel" style={{ gridColumn: '1 / -1' }}>
+      <div className="panel-head"><h2>Reporte automático de la flota</h2><span className="panel-note">Resumen, incidentes y conductores con más riesgo</span></div>
+      <div className="cam-actions">
+        <button type="button" className="btn" disabled={trabajando} onClick={() => correr(() => descargarArchivo('/reportes/flota?formato=pdf', 'reporte-flota.pdf'), 'Reporte de la flota descargado (PDF).')}>Descargar PDF</button>
+        <button type="button" className="btn secondary" disabled={trabajando} onClick={() => correr(() => descargarArchivo('/reportes/flota?formato=excel', 'reporte-flota.xlsx'), 'Reporte de la flota descargado (Excel).')}>Descargar Excel</button>
+        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <input
+            type="checkbox"
+            checked={recibe}
+            disabled={trabajando || suscripcion.cargando}
+            onChange={(e) => correr(
+              () => leerJson('/reportes/suscripcion', { method: 'PUT', body: JSON.stringify({ recibir: e.target.checked }) }),
+              (r) => (r.recibir_reportes ? `Recibirás el reporte cada lunes en ${r.correo}.` : 'Ya no recibirás el reporte por correo.')
+            )}
+          />
+          Recibir este reporte por correo cada lunes{suscripcion.datos?.correo ? ` (${suscripcion.datos.correo})` : ''}
+        </label>
+        {esAdmin && (
+          <button type="button" className="btn secondary" disabled={trabajando} onClick={() => correr(() => leerJson('/reportes/enviar-ahora', { method: 'POST' }), (r) => `Resultado: ${ESTADO_ENVIO[r.estado]?.texto || r.estado}. ${r.detalle || ''}`)}>
+            Enviar ahora
+          </button>
+        )}
+      </div>
+      {mensaje && <div className={mensaje.tipo === 'ok' ? 'okbox' : 'errorbox'} role="status" style={{ margin: '0 16px 16px' }}>{mensaje.texto}</div>}
+      <h3 className="sec" style={{ margin: '4px 16px 4px' }}>Últimos envíos</h3>
+      {envios.error && <div className="errorbox" role="alert">{envios.error}</div>}
+      {!envios.cargando && lista.length === 0 && <div className="empty">Todavía no se ha enviado ningún reporte.</div>}
+      {lista.slice(0, 8).map((e) => {
+        const est = ESTADO_ENVIO[e.estado] || { texto: e.estado, badge: 'neutral' }
+        return (
+          <div className="repRow" key={e.id}>
+            <div>
+              <div>{formatearFechaHora(e.fecha)} · {e.origen === 'manual' ? 'manual' : 'automático'}</div>
+              <div className="alert-sub">{e.destinatarios || e.detalle || '—'}</div>
+            </div>
+            <span className={`badge ${est.badge}`}>{est.texto}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function textoFecha(valor) {
   if (!valor) return '—'
   const d = new Date(valor)
@@ -60,6 +136,7 @@ export default function VistaReportes({ usuario }) {
 
   return (
     <div className="listgrid">
+      <ReporteAutomatico esAdmin={esAdmin} />
       <div className="panel">
         <div className="panel-head"><h2>Exportar reportes</h2></div>
         <form onSubmit={exportar}>

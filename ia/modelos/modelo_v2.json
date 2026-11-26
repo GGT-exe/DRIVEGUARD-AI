@@ -1,0 +1,76 @@
+{
+  "version": "v2",
+  "tipo": "regresion_logistica",
+  "entrenado": "2026-11-26T16:31:38+00:00",
+  "origen_datos": "sintético (simulador)",
+  "caracteristicas": [
+    "pct_excesos",
+    "pct_frenadas",
+    "velocidad_media",
+    "velocidad_max",
+    "aceleracion_min",
+    "incidentes",
+    "incidentes_altos"
+  ],
+  "media": [
+    8.158694,
+    1.835124,
+    58.001167,
+    83.052033,
+    -3.25436,
+    0.632667,
+    0.200667
+  ],
+  "escala": [
+    6.001655,
+    2.00318,
+    10.679946,
+    16.111411,
+    1.243331,
+    0.895023,
+    0.50438
+  ],
+  "coeficientes": [
+    1.066995,
+    0.670368,
+    -0.216315,
+    1.44606,
+    -0.949203,
+    0.263583,
+    0.054782
+  ],
+  "intercepto": -1.437691,
+  "umbral": 0.5,
+  "metricas": {
+    "v1_formula": {
+      "precision": 0.3,
+      "recall": 0.949,
+      "f1": 0.456,
+      "falsas_alarmas": 481,
+      "sin_detectar": 11,
+      "aciertos": 508,
+      "total": 1000,
+      "microsegundos_por_recorrido": 0.95
+    },
+    "v2": {
+      "precision": 0.695,
+      "recall": 0.88,
+      "f1": 0.776,
+      "falsas_alarmas": 84,
+      "sin_detectar": 26,
+      "aciertos": 890,
+      "total": 1000,
+      "microsegundos_por_recorrido": 0.47
+    },
+    "referencia_bosque": {
+      "precision": 0.726,
+      "recall": 0.793,
+      "f1": 0.758,
+      "falsas_alarmas": 65,
+      "sin_detectar": 45,
+      "aciertos": 890,
+      "total": 1000,
+      "microsegundos_por_recorrido": 26.9
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { io } from 'socket.io-client'
-import { API_URL, apiFetch } from '../api'
+import { API_URL, apiFetch, obtenerToken } from '../api'
 import { ContextoNotificaciones } from './contextoNotificaciones'
 import { severidadDe } from './datos'
 
@@ -61,7 +61,8 @@ export default function ProveedorNotificaciones({ children, usuario }) {
           })
           .catch(() => {})
       } else {
-        socket.emit('registrar_supervisor')
+        // US-34: con el token el servidor sabe la flota y solo envía sus alertas.
+        socket.emit('registrar_supervisor', obtenerToken())
       }
       cargar() // al reconectar recupera lo que llegó sin conexión
     })

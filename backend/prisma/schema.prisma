@@ -27,11 +27,15 @@ model conductores {
   correo               String                 @unique @db.VarChar(150)
   contrasena_hash      String
   fecha_registro       DateTime?              @default(now()) @db.Timestamp(6)
+  flota_id             String?                @db.Uuid // US-34
+  flotas               flotas?                @relation(fields: [flota_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
   alertas_enviadas     alertas_enviadas[]
   contactos_emergencia contactos_emergencia[]
   recorridos           recorridos[]
   reportes_seguridad   reportes_seguridad[]
   vehiculos            vehiculos[]
+
+  @@index([flota_id], map: "idx_conductores_flota") // US-34
 }
 
 model incidentes {
@@ -47,6 +51,7 @@ model incidentes {
   @@index([fecha], map: "idx_incidentes_fecha")
   @@index([recorrido_id], map: "idx_incidentes_recorrido")
   @@index([recorrido_id, fecha], map: "idx_incidentes_recorrido_fecha") // H27
+  @@index([recorrido_id, nivel_riesgo], map: "idx_incidentes_recorrido_nivel") // US-34: conteo de incidentes altos por recorrido
 }
 
 model lecturas_sensor {
@@ -77,6 +82,7 @@ model recorridos {
   @@index([conductor_id], map: "idx_recorridos_conductor")
   @@index([vehiculo_id], map: "idx_recorridos_vehiculo")
   @@index([fecha_inicio], map: "idx_recorridos_fecha_inicio") // H27: filtro por fechas de la comparación
+  @@index([conductor_id, fecha_inicio], map: "idx_recorridos_conductor_fecha") // US-30 / US-34: ranking por conductor y periodo
 }
 
 model reportes_seguridad {
@@ -132,10 +138,13 @@ model vehiculos {
   marca          String?      @db.VarChar(50)
   modelo         String?      @db.VarChar(50)
   fecha_registro DateTime?    @default(now()) @db.Timestamp(6)
+  flota_id       String?      @db.Uuid // US-34
   recorridos     recorridos[]
   conductores    conductores? @relation(fields: [conductor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  flotas         flotas?      @relation(fields: [flota_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([conductor_id], map: "idx_vehiculos_conductor")
+  @@index([flota_id], map: "idx_vehiculos_flota")
 }
 model usuarios {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -145,6 +154,8 @@ model usuarios {
   rol             String    @default("supervisor") @db.VarChar(20)
   activo          Boolean   @default(true)
   fecha_registro  DateTime? @default(now()) @db.Timestamp(6)
+  flota_id         String?   @db.Uuid // US-34: null = ve todas las flotas
+  recibir_reportes Boolean   @default(false) // US-31: recibe el reporte automático por correo
 }
 // Historia 22 — Configuración de umbrales y parámetros de seguridad
 model configuraciones_umbral {
@@ -184,4 +195,44 @@ model notificaciones {
 
   @@index([leida, fecha], map: "idx_notificaciones_leida_fecha")
   @@index([recorrido_id, tipo, fecha], map: "idx_notificaciones_recorrido_tipo")
+}
+// US-34 — Flotas: cada conductor, vehículo y usuario puede pertenecer a una.
+model flotas {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre         String        @unique @db.VarChar(100)
+  descripcion    String?
+  fecha_registro DateTime?     @default(now()) @db.Timestamp(6)
+  conductores    conductores[]
+  vehiculos      vehiculos[]
+}
+
+// US-31 — Registro de cada envío del reporte automático.
+model envios_reporte {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fecha          DateTime? @default(now()) @db.Timestamp(6)
+  origen         String    @db.VarChar(20) // automatico | manual
+  estado         String    @db.VarChar(30) // enviado | sin_destinatarios | smtp_no_configurado | error
+  destinatarios  String?
+  detalle        String?
+  periodo_inicio DateTime? @db.Timestamp(6)
+  periodo_fin    DateTime? @db.Timestamp(6)
+
+  @@index([fecha], map: "idx_envios_reporte_fecha")
+}
+
+// US-38 — Cada clasificación de riesgo hecha por la IA (Gemini o modelo local).
+model clasificaciones_ia {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recorrido_id    String    @db.Uuid
+  fuente          String    @db.VarChar(20) // gemini | modelo_local | formula
+  modelo          String    @db.VarChar(50)
+  riesgoso        Boolean
+  nivel_riesgo    String    @db.VarChar(10)
+  nivel_seguridad Int?
+  confianza       Float?
+  explicacion     String?
+  latencia_ms     Int?
+  fecha           DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([recorrido_id, fecha], map: "idx_clasificaciones_recorrido_fecha")
 }

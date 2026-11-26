@@ -26,7 +26,7 @@ function crearRutasAuditoria({ prisma, verificarToken, verificarRol }) {
   router.get('/usuarios', verificarToken, verificarRol('administrador'), async (req, res) => {
     try {
       const usuarios = await prisma.usuarios.findMany({
-        select: { id: true, nombre: true, correo: true, rol: true, activo: true },
+        select: { id: true, nombre: true, correo: true, rol: true, activo: true, flota_id: true },
         orderBy: { nombre: 'asc' },
       });
       res.json(usuarios);

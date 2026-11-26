@@ -8,7 +8,7 @@
 const axios = require("axios");
 const { io } = require("socket.io-client"); // npm install socket.io-client --save-dev
 
-const BACKEND_URL = "http://localhost:4000";
+const BACKEND_URL = process.env.API_URL || "http://localhost:4000";
 const CANTIDAD_CONDUCTORES = 10; // cuántas alertas simultáneas se van a disparar
 const RECORRIDO_ID = "d982b26e-5a7f-4238-9b4e-2d0ec08e2257"; // usa uno real de tu base de datos
 
@@ -20,7 +20,8 @@ async function main() {
 
   await new Promise((resolve) => {
     socket.on("connect", () => {
-      socket.emit("registrar_supervisor");
+      // US-34: el supervisor se registra con su token (TOKEN_SUPERVISOR=<token del login>)
+      socket.emit("registrar_supervisor", process.env.TOKEN_SUPERVISOR);
       resolve();
     });
   });
@@ -41,7 +42,7 @@ async function main() {
         aceleracion: -7, // fuerza nivel ALTO en todos
         recorrido_id: RECORRIDO_ID,
         conductor_id: conductorId,
-      })
+      }, { headers: { "x-api-key": process.env.SIMULATOR_API_KEY || "" } })
     )
   );
 
