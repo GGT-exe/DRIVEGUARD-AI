@@ -1,0 +1,73 @@
+# US-37 — Resultados finales del proyecto
+
+Corte: **26 de noviembre de 2026**. Cada número indica su fuente y fecha. Lo que todavía no se ha
+medido en producción aparece como **pendiente**, con el comando exacto para medirlo: no se rellena con estimaciones.
+
+## 1. Alcance entregado
+
+| Indicador | Valor | Fuente |
+|---|---|---|
+| Historias de usuario en el backlog | 40 (37 planificadas + US-38, US-39 y US-40) | Product Backlog actualizado (`docs/backlog/`) |
+| Puntos de historia | 162 | ídem |
+| Épicas | 8 | ídem |
+| Sprints | 11 (el Sprint 8 se replanificó en los Sprints 9 y 10) | Sprint backlogs en Drive |
+
+## 2. Calidad del software
+
+| Indicador | Valor | Fecha | Fuente |
+|---|---|---|---|
+| Pruebas automáticas del backend | **100 de 100 pasan** | 26/11/2026 | `cd backend; npm test` |
+| Pruebas de integración de extremo a extremo | 12 de 13 OK, 1 limitada (el dashboard no enviaba el token; corregido en H26 #2) | 25/10/2026 | `docs/evidencias/H24-resultados.md` |
+| Hallazgos de la revisión de errores (H26) | 12 encontrados; 11 corregidos; 1 abierto que no es de código: las limitaciones del plan gratuito de Render, mitigadas con el plan H28 | 26/11/2026 | `docs/H26-errores-priorizados.md` |
+| Build y lint del frontend | Correctos, sin errores | 26/11/2026 | `cd frontend; npm run build; npx eslint src` |
+
+## 3. Precisión del modelo de riesgo (US-32)
+
+Datos **sintéticos del simulador** (4 000 recorridos, 1 000 de prueba separados antes de entrenar), 26/11/2026,
+`ia/resultados/US-32-comparacion-modelos.md`.
+
+| Modelo | Precisión | Recall | F1 | Falsas alarmas | Sin detectar |
+|---|---|---|---|---|---|
+| v1 — fórmula fija | 0,300 | 0,949 | 0,456 | 481 | 11 |
+| **v2 — regresión logística (publicado)** | **0,695** | **0,880** | **0,776** | **84** | 26 |
+
+- Las falsas alarmas bajan **82,5 %** (481 → 84) y el F1 sube de 0,456 a 0,776.
+- Costo: 15 recorridos riesgosos más quedan sin detectar (11 → 26). El recall de 0,88 cumple el criterio de US-08 (≥ 80 % de los patrones de riesgo).
+- La clasificación en producción la hace Gemini (US-38) y v2 queda como respaldo. **Pendiente:** medir la precisión de Gemini y de v2 con datos reales: exportar con `backend/sql/07_exportar_dataset.sql` y correr `python ia/entrenar_modelo.py --csv datos_recorridos.csv`.
+
+## 4. Tiempos de respuesta
+
+| Indicador | Valor | Fuente |
+|---|---|---|
+| Consultas por recorrido (500 000 lecturas, base local) | de 25–32 ms a 1,3–3,7 ms (≈ 10–20 veces más rápido) tras los índices de H27 | `docs/H27-optimizacion-consultas.md` |
+| Criterio de las consultas históricas | < 2 s | Backlog US-06, US-13, US-24 |
+| **Pendiente:** p50 / p95 de los endpoints en Render | — | `cd backend; $env:API_URL="<url>"; $env:TOKEN="<token admin>"; npm run medir` |
+| **Pendiente:** prueba de carga con varias flotas (US-34) | — | `npm run sembrar:flotas` y luego `npm run carga:flotas`, como se explica en `docs/US-34-capacidad-y-escalabilidad.md` |
+
+## 5. Disponibilidad
+
+| Indicador | Valor |
+|---|---|
+| **Pendiente:** disponibilidad mensual del backend | Render → driveguard-backend → *Metrics* / *Events*, o un monitor externo gratuito (por ejemplo UptimeRobot cada 5 min sobre `GET /`). Anotar: % del mes, caídas y su causa. |
+| Restricción conocida | Plan gratuito: el servicio se duerme tras 15 min sin uso (arranque ≈ 1 min) y la base vence a los 30 días (ya ocurrió una vez; se recuperó con H28). |
+
+## 6. Incidentes detectados por el sistema
+
+**Pendiente** (consulta sobre la base de producción, solo lectura):
+
+```sql
+SELECT tipo, nivel_riesgo, count(*) FROM incidentes GROUP BY 1, 2 ORDER BY 3 DESC;
+SELECT tipo, severidad, count(*) FROM notificaciones GROUP BY 1, 2 ORDER BY 3 DESC;
+SELECT fuente, count(*), round(avg(confianza)::numeric, 2) AS confianza_media, round(avg(latencia_ms)) AS ms
+  FROM clasificaciones_ia GROUP BY 1;
+```
+
+## 7. Registro de mediciones (lo completa el equipo)
+
+| Indicador | Valor medido | Fecha | Quién |
+|---|---|---|---|
+| Disponibilidad del último mes | | | |
+| p95 de `/incidentes/historial` en Render | | | |
+| Prueba de carga (lecturas/s, errores, p95) | | | |
+| Incidentes detectados (total) | | | |
+| Precisión con datos reales | | | |

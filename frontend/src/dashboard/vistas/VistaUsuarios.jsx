@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { leerJson } from '../datos'
 import { useCarga } from '../useCarga'
-import { PERMISOS_POR_ROL } from '../roles'
+import { PERMISOS_POR_ROL, ROLES, ETIQUETA_ROL, rolDe } from '../roles'
+import { obtenerUsuario } from '../../api'
 
 const VACIO = { nombre: '', correo: '', contrasena: '', rol: 'supervisor' }
+const OPCIONES_ROL = [ROLES.CONDUCTOR, ROLES.SUPERVISOR, ROLES.GERENTE, ROLES.ADMINISTRADOR]
 
 export default function VistaUsuarios() {
   const [abierto, setAbierto] = useState(false)
@@ -11,9 +13,27 @@ export default function VistaUsuarios() {
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [guardandoId, setGuardandoId] = useState(null)
 
   const usuarios = useCarga(() => leerJson('/usuarios'), [])
+  const yo = obtenerUsuario()
   const cambiar = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }))
+
+  // US-19 — cambiar el rol o activar/desactivar un usuario
+  const actualizar = async (u, cambios, mensaje) => {
+    setError('')
+    setExito('')
+    setGuardandoId(u.id)
+    try {
+      const r = await leerJson(`/usuarios/${u.id}`, { method: 'PUT', body: JSON.stringify(cambios) })
+      setExito(`${mensaje}${r.aviso ? ` ${r.aviso}` : ''}`)
+      usuarios.recargar()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setGuardandoId(null)
+    }
+  }
 
   const crear = async (e) => {
     e.preventDefault()
@@ -25,18 +45,17 @@ export default function VistaUsuarios() {
     }
     setEnviando(true)
     try {
-      await leerJson('/registro', {
+      // US-19 — /usuarios (solo administrador) respeta el rol elegido; /registro crea siempre conductores.
+      await leerJson('/usuarios', {
         method: 'POST',
         body: JSON.stringify({ ...form, nombre: form.nombre.trim(), correo: form.correo.trim() }),
       })
-      setExito(`Usuario ${form.correo.trim()} creado.`)
+      setExito(`Usuario ${form.correo.trim()} creado como ${ETIQUETA_ROL[form.rol] || form.rol}.`)
       setForm(VACIO)
       setAbierto(false)
       usuarios.recargar()
     } catch (err) {
-      setError(err.message.includes('Unique') || err.message.includes('unique')
-        ? 'Ya existe un usuario con ese correo.'
-        : err.message)
+      setError(err.message)
     } finally {
       setEnviando(false)
     }
@@ -52,21 +71,48 @@ export default function VistaUsuarios() {
           <button type="button" className="btn small" onClick={() => { setAbierto(true); setError(''); setExito('') }}>+ Agregar usuario</button>
         </div>
         {exito && <div className="okbox" role="status" style={{ margin: '12px 16px' }}>{exito}</div>}
+        {error && !abierto && <div className="errorbox" role="alert" style={{ margin: '12px 16px' }}>{error}</div>}
         {usuarios.error && <div className="errorbox" role="alert">{usuarios.error}</div>}
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
             <tbody>
-              {lista.map((u) => (
-                <tr className="tdata" key={u.id}>
-                  <td>
-                    <div>{u.nombre}</div>
-                    <div className="alert-sub">{u.correo}</div>
-                  </td>
-                  <td>{u.rol}</td>
-                  <td><span className={`badge ${u.activo ? 'ok' : 'neutral'}`}>{u.activo ? 'Activo' : 'Inactivo'}</span></td>
-                </tr>
-              ))}
+              {lista.map((u) => {
+                const esYo = yo?.id === u.id
+                const ocupado = guardandoId === u.id
+                return (
+                  <tr className="tdata" key={u.id}>
+                    <td>
+                      <div>{u.nombre}{esYo && <span className="alert-sub"> (tú)</span>}</div>
+                      <div className="alert-sub">{u.correo}</div>
+                    </td>
+                    <td>
+                      <select
+                        className="select"
+                        aria-label={`Rol de ${u.nombre}`}
+                        value={rolDe(u)}
+                        disabled={esYo || ocupado}
+                        onChange={(e) => actualizar(u, { rol: e.target.value }, `Rol de ${u.correo} cambiado a ${ETIQUETA_ROL[e.target.value]}.`)}
+                      >
+                        {OPCIONES_ROL.map((r) => <option key={r} value={r}>{ETIQUETA_ROL[r]}</option>)}
+                      </select>
+                    </td>
+                    <td><span className={`badge ${u.activo ? 'ok' : 'neutral'}`}>{u.activo ? 'Activo' : 'Inactivo'}</span></td>
+                    <td>
+                      {!esYo && (
+                        <button
+                          type="button"
+                          className="btn small"
+                          disabled={ocupado}
+                          onClick={() => actualizar(u, { activo: !u.activo }, `${u.correo} ${u.activo ? 'desactivado: ya no puede iniciar sesión' : 'activado'}.`)}
+                        >
+                          {u.activo ? 'Desactivar' : 'Activar'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -103,9 +149,7 @@ export default function VistaUsuarios() {
               </label>
               <label className="field" style={{ marginBottom: 12 }}>Rol
                 <select className="select" value={form.rol} onChange={cambiar('rol')}>
-                  <option value="supervisor">Supervisor</option>
-                  <option value="gerente">Gerente</option>
-                  <option value="administrador">Administrador</option>
+                  {OPCIONES_ROL.map((r) => <option key={r} value={r}>{ETIQUETA_ROL[r]}</option>)}
                 </select>
               </label>
               {error && <div className="errorbox" role="alert" style={{ margin: '0 0 12px' }}>{error}</div>}

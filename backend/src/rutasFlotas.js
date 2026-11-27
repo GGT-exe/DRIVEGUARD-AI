@@ -9,6 +9,7 @@
 // y solo recibe las alertas de esa flota por Socket.io (sockets.js).
 
 const express = require('express');
+const { responderError } = require('./manejarError'); // H26 #10
 const { esUuid } = require('./validaciones');
 const { registrarAuditoria } = require('./auditoria');
 const { limpiarCacheFlotas } = require('./sockets');
@@ -30,7 +31,7 @@ function crearRutasFlotas({ prisma, verificarToken, verificarRol }) {
       })));
       res.json(conConteo);
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
@@ -46,7 +47,7 @@ function crearRutasFlotas({ prisma, verificarToken, verificarRol }) {
       await registrarAuditoria(prisma, req.usuario.id, 'crear_flota', nombre);
       res.status(201).json(flota);
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
@@ -59,7 +60,7 @@ function crearRutasFlotas({ prisma, verificarToken, verificarRol }) {
       ]);
       res.json({ conductores, usuarios, vehiculos });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
@@ -83,7 +84,7 @@ function crearRutasFlotas({ prisma, verificarToken, verificarRol }) {
       await registrarAuditoria(prisma, req.usuario.id, 'asignar_flota', `${tipo} ${id} -> ${flota_id || 'sin flota'}`);
       res.json({ tipo, id, flota_id, aviso: tipo === 'usuario' ? 'El usuario debe volver a iniciar sesión para ver su nueva flota.' : undefined });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 

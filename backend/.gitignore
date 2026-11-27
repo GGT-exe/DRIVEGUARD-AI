@@ -2,6 +2,9 @@ node_modules
 # Keep environment variables out of version control
 .env
 
+# US-28: los respaldos de la base de datos nunca se suben al repositorio
+/backups/
+
 /generated/prisma
 
 /generated/prisma

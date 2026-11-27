@@ -1,0 +1,75 @@
+# US-29 — Informe final del proyecto DriveGuard AI
+
+**Equipo Scrum:** Geraldine García Torrado (Product Owner), Sandrid Nogoa Rincón (Scrum Master), Euder Julián Pacheco (desarrollo)
+**Institución:** Universidad Francisco de Paula Santander Ocaña — Ingeniería de Software
+**Corte:** 26 de noviembre de 2026
+
+## 1. Resumen
+
+DriveGuard AI captura en tiempo real la velocidad, el GPS, las frenadas, la proximidad y las imágenes de los
+vehículos de una flota; calcula un nivel de seguridad por recorrido con inteligencia artificial; alerta al
+conductor, al supervisor y al gerente; y ofrece un dashboard web con historial, mapa, ranking de riesgo,
+comparativos y reportes automáticos. Funciona con varias flotas, se integra con otros sistemas por API y
+se respalda cada semana con prueba de restauración.
+
+**Arquitectura:** simulador de sensores (Node) → backend Express + Socket.io (Render) → PostgreSQL + PostGIS →
+IA (Gemini, con modelo local v2 de respaldo) → dashboard React (Vite). Monitoreo con Winston y Sentry.
+
+## 2. Entregado por sprint
+
+| Sprint | Historias | Resultado |
+|---|---|---|
+| 1 | US-01 a US-05 | Captura de velocidad, GPS, frenadas, proximidad e imágenes |
+| 2 | US-06 a US-10 | PostgreSQL + PostGIS, registro de incidentes, IA de patrones, nivel de seguridad, anomalías |
+| 3 | US-11 a US-15 | Alertas en tiempo real al conductor y supervisor, historial, mapa, resumen por conductor |
+| 4 | US-16 a US-20 | Comparativo, reportes periódicos, login JWT, roles y permisos, exportación PDF/Excel |
+| 5 | US-21 a US-25 | Notificaciones críticas al gerente, umbrales configurables, auditoría, pruebas E2E, despliegue en producción |
+| 6 | US-26 a US-29, US-39 | Monitoreo de errores, usabilidad, seguridad y respaldos, rol conductor con datos aislados |
+| 7 | US-30 a US-33 | Ranking de riesgo, reportes automáticos por correo, modelo reentrenado, pruebas de regresión |
+| 8 | — | Se replanificó: US-34 pasó al Sprint 9 y US-35 a US-37 al Sprint 10 |
+| 9 | US-34, US-38 | Varias flotas sin mezclar alertas, clasificación de riesgo con IA vía API (Gemini) |
+| 10 | US-35 a US-37 | API para sistemas externos con webhooks, capacitación y entrega, resultados y plan de soporte |
+| 11 | US-40 y cierre | Integración en main, respaldos activos con prueba de restauración, correcciones finales (H26) |
+
+## 3. Resultados medidos
+
+Ver el detalle y las fuentes en `US-37-resultados-finales.md`. Lo principal:
+
+- **100 pruebas automáticas** pasan (26/11/2026).
+- Modelo v2: **F1 0,776** (antes 0,456) y **82,5 % menos falsas alarmas**, con recall 0,88 (datos sintéticos).
+- Consultas por recorrido **10–20 veces más rápidas** tras los índices (H27, base local).
+- **Pendientes de medir en producción:** disponibilidad mensual, tiempos p95 en Render, prueba de carga multi-flota e incidentes reales detectados.
+
+## 4. Cambios respecto al plan
+
+| Cambio | Motivo | Cómo se registró |
+|---|---|---|
+| US-38 (IA con Gemini) no estaba en el backlog | Se decidió reemplazar la fórmula fija por una IA real expuesta como API | Agregada como historia completada del Sprint 9 |
+| Gemini en lugar de un servicio FastAPI propio | El plan gratuito de Render no alcanza para dos servicios activos todo el mes | `docs/US-38-ia-gemini.md`; el modelo scikit-learn queda como respaldo |
+| Rol conductor y registro público (US-39) | Los conductores necesitaban ver su propio desempeño | Agregada como historia completada del Sprint 6 |
+| Sprint 8 replanificado | La carga de US-34 y la IA no cabían en un solo sprint | Sprint 9 y Sprint 10 |
+| US-40 (integración en main) | El código estaba solo en una rama y los respaldos programados no corrían | Sprint 11 |
+
+## 5. Lecciones aprendidas
+
+> Propuestas a partir del historial del repositorio. El equipo debe validarlas, completarlas o cambiarlas en la retrospectiva (`US-29-retrospectiva.md`).
+
+1. **Integrar seguido a la rama principal.** Trabajar meses en una sola rama hizo que GitHub no ejecutara los respaldos programados y dificultó las revisiones.
+2. **Un nombre único para cada rol desde el inicio.** `admin` vs `administrador` dejó funciones de administración inutilizables hasta H26.
+3. **Validar en el backend, no solo en la pantalla.** Los rangos de umbrales solo se validaban en el frontend.
+4. **Revisar el impacto de un cambio de seguridad en otras pantallas.** Cerrar el registro público (US-39) dejó al administrador sin forma de crear gerentes y supervisores hasta el Sprint 11.
+5. **Los planes gratuitos tienen límites que afectan la arquitectura.** La base que vence a los 30 días y el servicio que se duerme llevaron al plan de contingencia y a elegir Gemini.
+6. **Registrar en el backlog los cambios no planificados el mismo sprint en que se hacen**, para que el avance medido coincida con el código.
+
+## 6. Mejoras futuras
+
+- Recuperación de contraseña por correo.
+- Que un usuario desactivado pierda el acceso de inmediato (hoy su sesión abierta dura hasta 8 horas).
+- Pantalla para administrar los sistemas externos (US-35); hoy se administran por API.
+- Plan pago de Render con autoescalado y Redis para Socket.io con varias instancias (US-34).
+- Reentrenar y evaluar el modelo con datos reales de producción.
+- Aplicación móvil para el conductor con alertas push.
+
+## 7. Conclusión
+
+____ (la redacta el equipo después de la retrospectiva y la revisión final con el cliente).

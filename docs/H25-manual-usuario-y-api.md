@@ -11,18 +11,22 @@
 ### Pestañas según el rol
 El menú de la izquierda muestra solo lo que tu rol puede usar. Si escribes en la dirección una pestaña que no te corresponde (por ejemplo `#auditoria`), te lleva al Inicio.
 
-| Pestaña | Supervisor | Gerente | Administrador |
-|---|---|---|---|
-| Inicio (resumen en vivo) | Sí | Sí | Sí |
-| Cámara (monitoreo y registro de incidentes) | Sí | Sí | Sí |
-| Mapa de incidentes | Sí | Sí | Sí |
-| Alertas y notificaciones | Sí | Sí | Sí |
-| Historial de incidentes | Sí | Sí | Sí |
-| Comparativo de seguridad | No | Sí | Sí |
-| Reportes (exportar PDF / Excel) | No | Sí | Sí (y "Generar ahora") |
-| Umbrales | No | No | Sí |
-| Auditoría | No | No | Sí |
-| Usuarios y permisos | No | No | Sí |
+| Pestaña | Conductor | Supervisor | Gerente | Administrador |
+|---|---|---|---|---|
+| Inicio (resumen en vivo y clasificación por IA) | Sí (sus datos) | Sí | Sí | Sí |
+| Cámara (monitoreo y registro de incidentes) | Sí | Sí | Sí | Sí |
+| Mapa de incidentes | Sí (sus datos) | Sí | Sí | Sí |
+| Alertas y notificaciones | Sí (sus datos) | Sí | Sí | Sí |
+| Historial de incidentes | Sí (sus datos) | Sí | Sí | Sí |
+| Ranking y tendencias de riesgo | No | No | Sí | Sí |
+| Comparativo de seguridad | No | No | Sí | Sí |
+| Reportes (exportar PDF / Excel, envío por correo) | No | No | Sí | Sí (y "Generar ahora") |
+| Umbrales | No | No | No | Sí |
+| Auditoría | No | No | No | Sí |
+| Flotas | No | No | No | Sí |
+| Usuarios y permisos | No | No | No | Sí |
+
+Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y las alertas de esa flota.
 
 ### Cámara
 1. Permite el acceso a la cámara cuando el navegador lo pida. Si lo negaste, la pantalla lo explica y cómo corregirlo.
@@ -46,7 +50,12 @@ Elige **Conductor** o **Vehículo**, un rango de fechas opcional y pulsa **Consu
 Cuatro valores: nivel de seguridad bajo (0–100), incidentes repetidos (1–50), frenada brusca (−10 a −0,5) y frenada grave (−20 a −1, debe ser menor que la brusca). Los errores se muestran bajo cada campo. **Guardar cambios** aplica los valores de inmediato; **Restablecer valores por defecto** solo rellena el formulario (hay que guardar).
 
 ### Historial de auditoría (administrador)
-Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registro de usuario, cambio de configuración, exportaciones). Filtra por usuario, acción y fechas; 20 filas por página con **Anterior / Siguiente**.
+Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registro de usuario, creación de usuario, cambio de rol, desactivación, cambio de configuración, exportaciones, claves de sistemas externos). Filtra por usuario, acción y fechas; 20 filas por página con **Anterior / Siguiente**.
+
+### Usuarios y permisos (administrador)
+**+ Agregar usuario** crea un usuario con el rol que elijas (conductor, supervisor, gerente o administrador). En la lista, cambia el **rol** con el selector de cada fila o pulsa **Desactivar** para que esa persona ya no pueda iniciar sesión (**Activar** lo revierte). Tu propio usuario no se puede desactivar ni perder el rol de administrador. Quien cambie de rol debe volver a iniciar sesión para verlo.
+
+> Nota: el formulario público *Crear una cuenta nueva* del login crea siempre conductores; los demás roles se crean desde aquí.
 
 ### Problemas frecuentes
 | Síntoma | Qué hacer |
@@ -79,8 +88,18 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | `POST /reportes/generar-ahora`, `GET /reportes/periodico` | admin / sesión | Reportes periódicos |
 | `GET /notificaciones`, `PATCH /notificaciones/:id/leida`, `PATCH /notificaciones/leer-todas` | sesión | Centro de notificaciones (H21) |
 | `GET /auditoria?usuario_id&accion&desde&hasta&pagina&limite` | administrador | Historial (límite máx. 200) |
-| `GET /usuarios` | administrador | Lista para filtros |
+| `GET /usuarios` | administrador | Lista de usuarios (también para filtros) |
+| `POST /usuarios` `{nombre, correo, contrasena, rol, flota_id?}` | administrador | Crea un usuario con el rol elegido (conductor, supervisor, gerente o administrador); contraseña de 8+ caracteres (US-19) |
+| `PUT /usuarios/:id` `{nombre?, rol?, activo?, flota_id?}` | administrador | Cambia el rol o desactiva; un usuario inactivo no puede iniciar sesión. El administrador no puede desactivarse a sí mismo (US-19) |
+| `GET /ranking/conductores?periodo=semana\|mes` | gerente, administrador | Ranking de riesgo y tendencia (US-30) |
+| `GET /reportes/flota?formato=pdf\|excel`, `GET/PUT /reportes/suscripcion`, `GET /reportes/envios`, `POST /reportes/enviar-ahora` | gerente, administrador | Reporte automático por correo (US-31) |
+| `GET /ia/recorridos-recientes`, `GET /ia/estado` | sesión / administrador | Clasificación de riesgo por IA (US-38) |
+| `GET /flotas`, `POST /flotas`, `GET /flotas/miembros`, `PUT /flotas/asignar` | sesión / administrador | Varias flotas (US-34) |
+| `POST /integraciones/clientes`, `GET /integraciones/clientes`, `POST /integraciones/clientes/:id/rotar-clave`, `PUT /integraciones/clientes/:id/desactivar`, `GET /integraciones/webhooks` | administrador | Sistemas externos y sus claves (US-35) |
+| `GET /api/externa/v1/incidentes`, `GET /api/externa/v1/niveles-riesgo` | sistema externo (`x-api-key`) | Datos de su flota, con límite por minuto (US-35, ver `docs/US-35-api-integracion.md`) |
 
-Eventos Socket.io: `alerta` (a `conductor:<id>`), `alerta_flota` y `notificacion` (a la sala `supervisores`, registrada con `registrar_supervisor`).
+Eventos Socket.io: `alerta` (a `conductor:<id>`), `alerta_flota` y `notificacion` (a la sala de la flota del usuario, `flota:<id>`, o a `flota:todas` para quien ve todas las flotas — US-34).
+
+Webhooks (US-35): ante un evento crítico se hace `POST` firmado (`X-DriveGuard-Firma`) a la URL de cada sistema externo activo de la flota.
 
 Roles: `administrador` (también acepta `admin`), `gerente`, `supervisor`, `conductor`. La comparación de roles ignora mayúsculas y normaliza `admin` → `administrador`.

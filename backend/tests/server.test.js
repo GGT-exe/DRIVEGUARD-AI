@@ -120,6 +120,15 @@ test('REGRESIÓN: un usuario con rol "admin" puede guardar umbrales (antes daba 
   assert.equal((await pedir(url, '/configuracion/UMBRAL_FRENADA_BRUSCA', { metodo: 'PUT', token: sup, cuerpo: { valor: -9 } })).status, 403);
 });
 
+test('US-22: un umbral fuera de rango se rechaza en el backend y conserva el valor anterior', async () => {
+  const admin = (await login('ana@test.co', 'Clave123!')).json.token;
+  const antes = fake.tablas.configuraciones_umbral.find((u) => u.clave === 'UMBRAL_FRENADA_BRUSCA').valor;
+  const r = await pedir(url, '/configuracion/UMBRAL_FRENADA_BRUSCA', { metodo: 'PUT', token: admin, cuerpo: { valor: -50 } });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.valor_actual, antes);
+  assert.equal(fake.tablas.configuraciones_umbral.find((u) => u.clave === 'UMBRAL_FRENADA_BRUSCA').valor, antes);
+});
+
 test('lecturas con frenadas bruscas: a los 3 incidentes avisa, y a las 6 avisa nivel bajo', async () => {
   const sara = (await login('sara@test.co', 'Clave123!')).json.token;
 

@@ -22,6 +22,9 @@ const DEFAULTS = {
   clasificaciones_ia: () => ({ fecha: new Date() }),
   flotas: () => ({ descripcion: null, fecha_registro: new Date() }),
   vehiculos: () => ({ flota_id: null, fecha_registro: new Date() }),
+  // US-35
+  clientes_api: () => ({ activo: true, limite_por_minuto: 60, webhook_url: null, webhook_secreto: null, fecha_registro: new Date(), ultimo_uso: null }),
+  webhook_envios: () => ({ fecha: new Date(), intentos: 1, codigo_http: null, detalle: null }),
 };
 
 function cumple(valor, condicion) {

@@ -21,11 +21,12 @@ const { verificarRol } = require('./middlewareRol');
 const { registrarAuditoria, auditar } = require('./auditoria');
 const { iniciarMonitoreo, Sentry } = require('./monitoreo');
 const logger = require('./logger');
-const { manejarError } = require('./manejarError');
+const { manejarError, responderError } = require('./manejarError');
 const { evaluarRecorrido } = require('./notificaciones');             // Historia 21
 const { enviarCorreoNotificacion } = require('./correo');             // Historia 21
 const { crearRutasNotificaciones } = require('./rutasNotificaciones'); // Historia 21
 const { crearRutasAuditoria } = require('./rutasAuditoria');          // Historia 23
+const { crearRutasUsuarios } = require('./rutasUsuarios');            // US-19
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -33,6 +34,8 @@ const { crearRutasReportesAutomaticos, enviarReporteAutomatico } = require('./re
 const { transportePorDefecto } = require('./correo');                           // US-31
 const { clasificarRecorrido, estadoIa } = require('./iaRiesgo');                // US-32 / US-38
 const { crearRutasFlotas } = require('./rutasFlotas');                          // US-34
+const { crearRutasIntegracion, notificarWebhooks } = require('./integracionExterna'); // US-35
+const { obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, validarRangoUmbral } = require('./umbralesLectura'); // H26 #8, US-22
 
 // US-34: un usuario asignado a una flota (que no sea administrador) solo ve esa flota.
 function flotaDelUsuario(usuario) {
@@ -148,8 +151,7 @@ app.post('/registro', limiteAutenticacion, async (req, res) => {
     await registrarAuditoria(prisma, usuario.id, 'registro_usuario', `${usuario.correo} (${usuario.rol})`);
     res.status(201).json({ id: usuario.id, nombre: usuario.nombre, rol: usuario.rol });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -198,8 +200,7 @@ app.post('/login', limiteAutenticacion, async (req, res) => {
       usuario: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, rol: usuario.rol, flota_id: usuario.flota_id || null }
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -208,6 +209,9 @@ app.use(crearRutasNotificaciones({ prisma, verificarToken }));
 
 // Historia 23 — historial de auditoría (GET /auditoria) y lista de usuarios para el filtro
 app.use(crearRutasAuditoria({ prisma, verificarToken, verificarRol }));
+
+// US-19 — el administrador crea usuarios con cualquier rol, cambia roles y desactiva
+app.use(crearRutasUsuarios({ prisma, verificarToken, verificarRol }));
 
 // US-30 — ranking y tendencias de riesgo por conductor (gerente / administrador)
 app.use(crearRutasRanking({ prisma, verificarToken, verificarRol }));
@@ -218,6 +222,9 @@ app.use(crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, ob
 // US-34 — flotas
 app.use(crearRutasFlotas({ prisma, verificarToken, verificarRol }));
 
+// US-35 — API para sistemas externos (clave por cliente, límite de uso y webhooks)
+app.use(crearRutasIntegracion({ prisma, verificarToken, verificarRol }));
+
 // Lista los umbrales configurables para cualquier usuario autenticado.
 app.get('/configuracion', verificarToken, async (req, res) => {
   try {
@@ -226,7 +233,7 @@ app.get('/configuracion', verificarToken, async (req, res) => {
     });
     res.json(umbrales);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -244,11 +251,18 @@ app.put('/configuracion/:clave', verificarToken, verificarRol('administrador'), 
     if (!anterior) {
       return res.status(404).json({ error: `No existe un umbral con la clave '${clave}'` });
     }
+    // US-22 — fuera de rango se rechaza y se conserva el valor anterior.
+    const fueraDeRango = validarRangoUmbral(clave, Number(valor));
+    if (fueraDeRango) {
+      return res.status(400).json({ error: fueraDeRango, valor_actual: anterior.valor });
+    }
 
     const actualizado = await prisma.configuraciones_umbral.update({
       where: { clave },
       data: { valor: Number(valor), actualizado_por: req.usuario.id }
     });
+
+    limpiarCacheUmbrales(); // H26 #8: /lecturas usa el valor nuevo de inmediato
 
     await registrarAuditoria(
       prisma,
@@ -259,8 +273,7 @@ app.put('/configuracion/:clave', verificarToken, verificarRol('administrador'), 
 
     res.json(actualizado);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -281,7 +294,7 @@ app.get('/conductores', verificarToken, async (req, res) => {
     });
     res.json(conductores);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -304,7 +317,7 @@ app.get('/recorridos', verificarToken, async (req, res) => {
     });
     res.json(recorridos);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -351,18 +364,18 @@ app.post('/incidentes', limiteSimulador, verificarTokenOClave, async (req, res) 
       evaluarRecorrido(prisma, { recorrido_id, conductor_id }, {
         emitir: emitirNotificacion,
         enviarCorreo: (notificacion) => enviarCorreoNotificacion(prisma, notificacion),
+        avisarExternos: (notificacion) => notificarWebhooks(prisma, notificacion), // US-35
       }).catch((error) => manejarError(error, 'evaluarRecorrido', { recorrido_id }));
     }
 
     res.json(nuevoIncidente);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
-// Recibe una lectura de sensor (velocidad, aceleracion) desde el simulador
-const UMBRAL_FRENADA_BRUSCA = -3;
-
+// Recibe una lectura de sensor (velocidad, aceleracion) desde el simulador.
+// H26 #8: los umbrales se leen de la pantalla «Umbrales» (configuraciones_umbral).
 app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
     const { velocidad, aceleracion, recorrido_id, conductor_id } = req.body;
@@ -378,10 +391,12 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
     console.log('Lectura guardada:', nuevaLectura);
 
     // Historia 21 — si esta lectura es un evento de riesgo, al final se evalúa el recorrido.
-    let huboEventoRiesgo = typeof velocidad === 'number' && velocidad > LIMITE_VELOCIDAD;
+    const umbrales = await obtenerUmbralesLectura(prisma);
+    let huboEventoRiesgo = typeof velocidad === 'number' && velocidad > umbrales.LIMITE_VELOCIDAD;
 
-    if (aceleracion <= UMBRAL_FRENADA_BRUSCA) {
-      const nivelRiesgo = aceleracion <= -5 ? 'alto' : 'medio';
+    const nivelFrenada = clasificarFrenada(aceleracion, umbrales);
+    if (nivelFrenada) {
+      const nivelRiesgo = nivelFrenada;
       const tipo = 'frenada_brusca';
       const fecha = new Date();
 
@@ -422,13 +437,13 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
       evaluarRecorrido(prisma, { recorrido_id, conductor_id }, {
         emitir: emitirNotificacion,
         enviarCorreo: (notificacion) => enviarCorreoNotificacion(prisma, notificacion),
+        avisarExternos: (notificacion) => notificarWebhooks(prisma, notificacion), // US-35
       }).catch((error) => manejarError(error, 'evaluarRecorrido', { recorrido_id }));
     }
 
     res.status(201).json(nuevaLectura);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -482,7 +497,7 @@ app.get('/recorridos/:id/nivel-seguridad', verificarToken, async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -523,8 +538,7 @@ app.get('/ia/recorridos-recientes', verificarToken, verificarRol('supervisor', '
     }
     res.json({ proveedor: estadoIa().proveedor, resultados });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -541,8 +555,7 @@ app.post('/gps', limiteSimulador, verificarTokenOClave, async (req, res) => {
     console.log(`GPS guardado: lat=${lat}, lng=${lng}`);
     res.status(201).json({ mensaje: 'Ubicacion guardada correctamente' });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -572,8 +585,7 @@ app.get('/recorridos/:id/gps', verificarToken, async (req, res) => {
 
     res.json(puntos);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -627,8 +639,7 @@ app.get('/incidentes/historial', verificarToken, async (req, res) => {
     const resultado = await prisma.$queryRawUnsafe(query, ...valores);
     res.json(resultado);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -685,8 +696,7 @@ app.get('/reportes/nivel-seguridad/:conductor_id', verificarToken, async (req, r
 
     res.json(fila);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -698,7 +708,7 @@ app.get('/vehiculos/tipos', verificarToken, async (req, res) => {
     });
     res.json(tipos.map(t => t.tipo));
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -728,8 +738,7 @@ app.get('/recorridos/:id/incidentes-mapa', verificarToken, async (req, res) => {
     `;
     res.json(incidentes);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -878,8 +887,7 @@ app.get('/comparacion/nivel-seguridad', verificarToken, verificarRol('administra
       resultados
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -1057,7 +1065,7 @@ app.get('/reportes/exportar', verificarToken, requireRol('admin', 'gerente'),
   } catch (error) {
     console.error(error);
     if (!res.headersSent) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     } else {
       res.end();
     }
@@ -1120,8 +1128,7 @@ app.post('/reportes/generar-ahora', verificarToken, requireRol('admin'),
     await generarReportesSemanal();
     res.json({ mensaje: 'Reporte generado manualmente' });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 
@@ -1139,8 +1146,7 @@ app.get('/reportes/periodico', verificarToken, verificarRol('administrador', 'ge
     });
     res.json(reportes);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: error.message });
+    responderError(res, error);
   }
 });
 

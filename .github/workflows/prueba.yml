@@ -1,7 +1,11 @@
-# .github/workflows/backup-db.yml
-# Historia 28 — respaldo automático semanal de la base de datos.
+# .github/workflows/prueba.yml
+# Historia 28 — respaldo automático semanal de la base de datos y prueba de restauración.
 # Corre todos los domingos a las 3am (UTC) y también se puede disparar
 # manualmente desde la pestaña "Actions" de GitHub (botón "Run workflow").
+#
+# IMPORTANTE: GitHub solo ejecuta los flujos programados (schedule) que están en la
+# rama principal del repositorio (main). Este archivo debe estar en main.
+# Requiere el secreto DATABASE_URL en Settings > Secrets and variables > Actions.
 
 name: Respaldo de base de datos
 
@@ -13,9 +17,31 @@ on:
 jobs:
   respaldo:
     runs-on: ubuntu-latest
+    services:
+      # Base vacía donde se ensaya la restauración (misma extensión PostGIS que producción).
+      restauracion:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: prueba
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: restaurada
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U prueba"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DESTINO: postgresql://prueba:prueba@localhost:5432/restaurada
     steps:
       - name: Instalar cliente de PostgreSQL
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          # Cliente más reciente: pg_dump debe ser igual o más nuevo que el servidor de Render.
+          sudo apt-get install -y postgresql-client
 
       - name: Generar el respaldo (pg_dump)
         env:
@@ -24,11 +50,42 @@ jobs:
           mkdir -p respaldos
           nombre="respaldos/driveguard-$(date +%Y-%m-%d).sql"
           pg_dump "$DATABASE_URL" --no-owner --no-privileges -f "$nombre"
-          echo "Respaldo generado: $nombre"
+          echo "ARCHIVO=$nombre" >> "$GITHUB_ENV"
+          echo "Respaldo generado: $nombre ($(du -h "$nombre" | cut -f1))"
+
+      - name: Probar la restauración en una base vacía
+        run: |
+          psql "$DESTINO" -v ON_ERROR_STOP=0 -q -f "$ARCHIVO" > restauracion.log 2>&1 || true
+          # Los avisos por la extensión PostGIS ya creada son esperables; los errores de datos no.
+          if grep -E "ERROR" restauracion.log | grep -vE "already exists|extension|spatial_ref_sys|unrecognized configuration parameter"; then
+            echo "La restauración tuvo errores"; exit 1
+          fi
+          echo "Restauración sin errores de datos"
+
+      - name: Comparar el número de filas (original vs restaurada)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          fallas=0
+          echo "| Tabla | Original | Restaurada |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for tabla in usuarios conductores vehiculos flotas recorridos lecturas_sensor incidentes notificaciones auditoria configuraciones_umbral; do
+            origen=$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM $tabla" 2>/dev/null || echo "-")
+            copia=$(psql "$DESTINO" -tAc "SELECT count(*) FROM $tabla" 2>/dev/null || echo "-")
+            echo "| $tabla | $origen | $copia |" >> "$GITHUB_STEP_SUMMARY"
+            # La base de producción puede recibir datos mientras corre el respaldo:
+            # se exige que la copia tenga la tabla y no tenga MÁS filas que el original.
+            if [ "$copia" = "-" ] || { [ "$origen" != "-" ] && [ "$copia" -gt "$origen" ]; }; then
+              echo "Diferencia inesperada en $tabla: original=$origen restaurada=$copia"; fallas=1
+            fi
+          done
+          exit $fallas
 
       - name: Subir el respaldo como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: respaldo-base-de-datos
-          path: respaldos/*.sql
+          path: |
+            respaldos/*.sql
+            restauracion.log
           retention-days: 90  # GitHub los guarda 90 días; después se borran solos

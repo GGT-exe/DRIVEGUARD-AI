@@ -260,6 +260,7 @@ async function enviarReporteAutomatico(prisma, { transporte, origen = 'automatic
 
 function crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, obtenerTransporte }) {
   const express = require('express');
+  const { responderError } = require('./manejarError'); // H26 #10
   const router = express.Router();
   const soloGerencia = verificarRol('gerente', 'administrador');
 
@@ -285,8 +286,7 @@ function crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, o
       res.setHeader('Content-Disposition', `attachment; filename="${nombre}.xlsx"`);
       return res.send(await generarExcel(resumen));
     } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
@@ -296,7 +296,7 @@ function crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, o
       if (!u) return res.status(404).json({ error: 'Usuario no encontrado' });
       res.json({ recibir_reportes: Boolean(u.recibir_reportes), correo: u.correo });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
@@ -307,7 +307,7 @@ function crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, o
       await registrarAuditoria(prisma, req.usuario.id, 'suscripcion_reportes', req.body.recibir ? 'activó' : 'desactivó');
       res.json({ recibir_reportes: Boolean(u.recibir_reportes), correo: u.correo });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
@@ -316,7 +316,7 @@ function crearRutasReportesAutomaticos({ prisma, verificarToken, verificarRol, o
       const envios = await prisma.envios_reporte.findMany({ orderBy: { fecha: 'desc' }, take: 30 });
       res.json(envios);
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 

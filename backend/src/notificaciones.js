@@ -76,6 +76,7 @@ async function obtenerContextoRecorrido(prisma, recorrido_id, conductor_id) {
  * Evalúa un recorrido y genera las notificaciones que correspondan.
  * @param deps.emitir        (notificacion) => void   aviso en tiempo real (Socket.io)
  * @param deps.enviarCorreo  (notificacion) => Promise  envío por correo
+ * @param deps.avisarExternos (notificacion) => Promise  webhooks a sistemas externos (US-35)
  * @returns las notificaciones creadas (vacío si no hay eventos o ya se avisó hace poco)
  */
 async function evaluarRecorrido(prisma, { recorrido_id, conductor_id } = {}, deps = {}) {
@@ -115,6 +116,12 @@ async function evaluarRecorrido(prisma, { recorrido_id, conductor_id } = {}, dep
       if (deps.enviarCorreo) await deps.enviarCorreo(notificacion);
     } catch (error) {
       logger.warn(`[notificaciones] Falló el envío por correo: ${error.message}`);
+    }
+    try {
+      // US-35 — avisar a los sistemas externos de la flota (webhooks)
+      if (deps.avisarExternos) await deps.avisarExternos(notificacion);
+    } catch (error) {
+      logger.warn(`[notificaciones] Falló el aviso a sistemas externos: ${error.message}`);
     }
   }
 

@@ -150,6 +150,7 @@ async function obtenerRanking(prisma, { periodo = 'semana', periodos, flota_id, 
 
 function crearRutasRanking({ prisma, verificarToken, verificarRol }) {
   const express = require('express');
+  const { responderError } = require('./manejarError'); // H26 #10
   const router = express.Router();
 
   router.get('/ranking/conductores', verificarToken, verificarRol('gerente', 'administrador'), async (req, res) => {
@@ -170,8 +171,7 @@ function crearRutasRanking({ prisma, verificarToken, verificarRol }) {
       const resultado = await obtenerRanking(prisma, { periodo, periodos, flota_id });
       res.json({ ...resultado, flota_id, total: resultado.ranking.length, ranking: resultado.ranking.slice(0, limite) });
     } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: error.message });
+      responderError(res, error);
     }
   });
 
