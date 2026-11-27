@@ -32,7 +32,7 @@ Revisar las propuestas de `US-29-informe-final.md`, sección 5, y marcar cuáles
 
 | # | Lección | ¿La acepta el equipo? | Comentario |
 |---|---|---|---|
-| 1 | Integrar seguido a la rama principal | | |
+| 1 | Definir desde el inicio la rama de trabajo y configurarla en las herramientas | | |
 | 2 | Un nombre único para cada rol desde el inicio | | |
 | 3 | Validar en el backend, no solo en la pantalla | | |
 | 4 | Revisar el impacto de un cambio de seguridad en otras pantallas | | |

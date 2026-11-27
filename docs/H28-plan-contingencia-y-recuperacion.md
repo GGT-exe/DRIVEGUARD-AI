@@ -20,7 +20,7 @@
 | Error inesperado en producción | Alerta de Sentry | Revisar el evento, reproducir, corregir, redeploy | según prioridad H26 |
 
 ## Copias de seguridad
-- **Automática (semanal):** el flujo de GitHub Actions `.github/workflows/prueba.yml` corre los domingos a las 3:00 UTC (y a mano con *Run workflow*). Hace `pg_dump`, **restaura el respaldo en una base PostGIS vacía**, compara el número de filas de 10 tablas y guarda el `.sql` como artefacto 90 días. El resumen de cada ejecución muestra la tabla original vs restaurada. Requisitos: el archivo debe estar en la rama **main** (GitHub solo programa flujos de main) y el secreto `DATABASE_URL` debe existir en el repositorio.
+- **Automática (semanal):** el flujo de GitHub Actions `.github/workflows/prueba.yml` corre los domingos a las 3:00 UTC (y a mano con *Run workflow*). Hace `pg_dump`, **restaura el respaldo en una base PostGIS vacía**, compara el número de filas de 10 tablas y guarda el `.sql` como artefacto 90 días. El resumen de cada ejecución muestra la tabla original vs restaurada. Requisitos: `feature/HU01-preparacion-entorno` debe ser la **rama predeterminada** del repositorio (Settings → General → Default branch), porque GitHub solo programa y permite ejecutar a mano los flujos de esa rama, y el secreto `DATABASE_URL` debe existir en Settings → Secrets and variables → Actions.
 - **Manual:** `node scripts/backup.js` (deja `backend/backups/*.dump`, conserva los últimos 7; la carpeta no se sube al repositorio).
 - **Ensayo de restauración manual:** `RESTORE_DATABASE_URL=<base de prueba vacía> node scripts/probar-restauracion.js backups/<archivo>.dump`. El script se niega a restaurar sobre la base de producción y compara las filas tabla por tabla.
 - **Restaurar de verdad** en una base nueva: `pg_restore --no-owner --no-privileges -d "<URL nueva>" archivo.dump` (o `psql "<URL nueva>" -f archivo.sql` si viene del artefacto de GitHub).
@@ -47,5 +47,5 @@ Backend/datos: Julián y Sandrid. Producto y comunicación: Geraldine. Ante una 
 
 | Fecha | Prueba | Resultado | Responsable |
 |---|---|---|---|
-| | Primera ejecución manual del flujo de respaldo desde main | | |
+| | Primera ejecución manual del flujo de respaldo (rama feature como predeterminada) | | |
 | | Rotación de credenciales (pasos 1 a 6) | | |

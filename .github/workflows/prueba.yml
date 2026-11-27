@@ -3,8 +3,10 @@
 # Corre todos los domingos a las 3am (UTC) y también se puede disparar
 # manualmente desde la pestaña "Actions" de GitHub (botón "Run workflow").
 #
-# IMPORTANTE: GitHub solo ejecuta los flujos programados (schedule) que están en la
-# rama principal del repositorio (main). Este archivo debe estar en main.
+# IMPORTANTE: GitHub solo ejecuta los flujos programados (schedule) y el botón
+# "Run workflow" desde la rama PREDETERMINADA del repositorio. El equipo trabaja en
+# feature/HU01-preparacion-entorno, así que esa debe ser la rama predeterminada
+# (Settings > General > Default branch).
 # Requiere el secreto DATABASE_URL en Settings > Secrets and variables > Actions.
 
 name: Respaldo de base de datos

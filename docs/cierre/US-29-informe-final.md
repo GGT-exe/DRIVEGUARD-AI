@@ -29,7 +29,7 @@ IA (Gemini, con modelo local v2 de respaldo) → dashboard React (Vite). Monitor
 | 8 | — | Se replanificó: US-34 pasó al Sprint 9 y US-35 a US-37 al Sprint 10 |
 | 9 | US-34, US-38 | Varias flotas sin mezclar alertas, clasificación de riesgo con IA vía API (Gemini) |
 | 10 | US-35 a US-37 | API para sistemas externos con webhooks, capacitación y entrega, resultados y plan de soporte |
-| 11 | US-40 y cierre | Integración en main, respaldos activos con prueba de restauración, correcciones finales (H26) |
+| 11 | US-40 y cierre | Rama del equipo como predeterminada, respaldos activos con prueba de restauración, correcciones finales (H26) |
 
 ## 3. Resultados medidos
 
@@ -48,13 +48,13 @@ Ver el detalle y las fuentes en `US-37-resultados-finales.md`. Lo principal:
 | Gemini en lugar de un servicio FastAPI propio | El plan gratuito de Render no alcanza para dos servicios activos todo el mes | `docs/US-38-ia-gemini.md`; el modelo scikit-learn queda como respaldo |
 | Rol conductor y registro público (US-39) | Los conductores necesitaban ver su propio desempeño | Agregada como historia completada del Sprint 6 |
 | Sprint 8 replanificado | La carga de US-34 y la IA no cabían en un solo sprint | Sprint 9 y Sprint 10 |
-| US-40 (integración en main) | El código estaba solo en una rama y los respaldos programados no corrían | Sprint 11 |
+| US-40 (rama del equipo como predeterminada) | El equipo trabaja solo en `feature/HU01-preparacion-entorno` y GitHub no ejecutaba los respaldos programados mientras la predeterminada fuera `main`. Se decidió no migrar a main/develop y ajustar la Definición de Hecho n.º 1 | Sprint 11 |
 
 ## 5. Lecciones aprendidas
 
 > Propuestas a partir del historial del repositorio. El equipo debe validarlas, completarlas o cambiarlas en la retrospectiva (`US-29-retrospectiva.md`).
 
-1. **Integrar seguido a la rama principal.** Trabajar meses en una sola rama hizo que GitHub no ejecutara los respaldos programados y dificultó las revisiones.
+1. **Definir desde el inicio la rama de trabajo y configurarla en las herramientas.** La Definición de Hecho hablaba de develop/main, pero el equipo trabajó en una rama feature; GitHub no ejecutaba los respaldos programados hasta hacerla la rama predeterminada.
 2. **Un nombre único para cada rol desde el inicio.** `admin` vs `administrador` dejó funciones de administración inutilizables hasta H26.
 3. **Validar en el backend, no solo en la pantalla.** Los rangos de umbrales solo se validaban en el frontend.
 4. **Revisar el impacto de un cambio de seguridad en otras pantallas.** Cerrar el registro público (US-39) dejó al administrador sin forma de crear gerentes y supervisores hasta el Sprint 11.
