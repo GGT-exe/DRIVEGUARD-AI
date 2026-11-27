@@ -130,6 +130,17 @@ test('finalizar cierra el recorrido y el siguiente viaje es uno nuevo', async ()
   assert.equal((await pedir(url, `/viajes/${OTRO_REC}/finalizar`, { metodo: 'POST', token: tokenConductor })).status, 404);
 });
 
+test('«Mis viajes» lista solo los viajes del conductor, con su resumen', async () => {
+  const r = await pedir(url, '/viajes', { token: tokenConductor });
+  assert.equal(r.status, 200);
+  assert.ok(r.json.length >= 2);
+  assert.ok(r.json.every((v) => v.id !== OTRO_REC), 'no aparece el recorrido de otro conductor');
+  const conIncidentes = r.json.find((v) => v.total_incidentes > 0);
+  assert.ok(conIncidentes.por_tipo.frenada_brusca >= 1);
+  assert.ok(conIncidentes.lecturas > 0);
+  assert.equal(typeof r.json[0].en_curso, 'boolean');
+});
+
 test('utilidades: coordenadas y cruce del límite de velocidad', () => {
   assert.deepEqual(coordenadasValidas('7.5', '-72.1'), { lat: 7.5, lng: -72.1 });
   assert.equal(coordenadasValidas(91, 0), null);

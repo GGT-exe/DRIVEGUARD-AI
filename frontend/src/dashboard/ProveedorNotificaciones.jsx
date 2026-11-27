@@ -102,6 +102,11 @@ export default function ProveedorNotificaciones({ children, usuario }) {
       detalle: `Conductor: ${conductores[a.conductorId] || a.conductorId || '—'}`,
       cuando: a.recibidaEn,
       leida: a.leida,
+      // Para marcar la alerta en el mapa de «Mi viaje», en el punto donde ocurrió.
+      tipo: a.tipo,
+      recorrido_id: a.recorrido_id,
+      lat: Number.isFinite(a.lat) ? a.lat : null,
+      lng: Number.isFinite(a.lng) ? a.lng : null,
     }))
     return [...deServidor, ...deVivo].sort((a, b) => b.cuando - a.cuando)
   }, [guardadas, enVivo, conductores])

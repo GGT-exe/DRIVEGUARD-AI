@@ -1,34 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { leerJson, formatearHora } from '../datos'
+import { leerJson, formatearHora, etiquetaTipo, riesgoDe } from '../datos'
 import { useNotificaciones } from '../contextoNotificaciones'
 import { crearDetector, leerMovimiento, pedirPermisoMovimiento } from '../detectorMovimiento'
+import { agregaPunto, crearFiltroGps, distanciaMetros } from '../filtroGps'
 
 // Mi viaje — US-02 y US-03 con el celular real (antes solo con el simulador).
 //  - GPS del teléfono (Geolocation del navegador): posición, calles en el mapa, ruta y velocidad.
+//    Las posiciones se filtran (se descartan las imprecisas) y se suavizan (filtro de Kalman).
 //  - Acelerómetro del teléfono (DeviceMotion del navegador): frenadas y aceleraciones bruscas.
-//  - Las lecturas van al backend cada segundo; las alertas vuelven en vivo por Socket.io.
-// No necesita aplicaciones ni APIs de pago: el mapa es OpenStreetMap.
+//  - Las lecturas van al backend cada segundo; las alertas vuelven en vivo por Socket.io y
+//    se marcan en el mapa en el punto donde ocurrieron.
+//  - El viaje se guarda en el servidor: si la página se recarga (por ejemplo, el celular la
+//    descarta al cambiar de pestaña), la ruta y las marcas se recuperan y el viaje se retoma solo.
 
 const CENTRO = [8.2356, -73.3561] // Ocaña, mientras llega la primera ubicación
 const INTERVALO_ENVIO_MS = 1000
 const PRECISION_MAXIMA_M = 30   // con peor precisión no se usa el GPS para calcular aceleración
-const MAX_PUNTOS_RUTA = 2000
+const MAX_PUNTOS_RUTA = 5000
 const VELOCIDAD_MINIMA_KMH = 8  // detenido: los movimientos son del teléfono en la mano, no del vehículo
 const ESPERA_CONFIRMAR_MS = 1500 // el GPS informa la velocidad con ~1 s de retraso
 const INTERVALO_DIRECCION_MS = 60000
 const UMBRAL_EVENTO_GPS = 3          // m/s²: desde aquí el backend lo cuenta como frenada o arranque
 const ESPERA_ENTRE_EVENTOS_MS = 5000
+const AUSENCIA_AVISO_MS = 10000      // fuera de la pantalla más de esto: se avisa del hueco en la ruta
+const CLAVE_VIAJE_ACTIVO = 'driveguard:viajeActivo'
 
-function distanciaMetros([lat1, lng1], [lat2, lng2]) {
-  const R = 6371000
-  const rad = (g) => (g * Math.PI) / 180
-  const dLat = rad(lat2 - lat1)
-  const dLng = rad(lng2 - lng1)
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2
-  return 2 * R * Math.asin(Math.sqrt(a))
-}
+const guardarActivo = (id) => { try { if (id) localStorage.setItem(CLAVE_VIAJE_ACTIVO, id); else localStorage.removeItem(CLAVE_VIAJE_ACTIVO) } catch { /* sin almacenamiento */ } }
+const leerActivo = () => { try { return localStorage.getItem(CLAVE_VIAJE_ACTIVO) } catch { return null } }
 
 // Cambio de velocidad (m/s) en los últimos ~3 s según el GPS: negativo = frenó, positivo = aceleró.
 function tendenciaVelocidad(historial) {
@@ -39,16 +39,24 @@ function tendenciaVelocidad(historial) {
 }
 
 // Centra el mapa en la primera ubicación y, durante el viaje, sigue al conductor.
-function SeguirPosicion({ posicion, seguir }) {
+// Si el viaje se recuperó y la ubicación aún no llega, muestra la ruta guardada.
+function SeguirPosicion({ posicion, seguir, ruta = [] }) {
   const mapa = useMap()
   const centrado = useRef(false)
+  const rutaMostrada = useRef(false)
   useEffect(() => {
-    if (!posicion) return
+    if (!posicion) {
+      if (!rutaMostrada.current && ruta.length > 1) {
+        mapa.fitBounds(ruta, { padding: [30, 30], maxZoom: 17 })
+        rutaMostrada.current = true
+      }
+      return
+    }
     if (seguir || !centrado.current) {
       mapa.setView(posicion, Math.max(mapa.getZoom(), 16), { animate: centrado.current })
       centrado.current = true
     }
-  }, [posicion, seguir, mapa])
+  }, [posicion, seguir, ruta, mapa])
   return null
 }
 
@@ -72,9 +80,12 @@ async function direccionDe([lat, lng]) {
 const ETIQUETA_SENSOR = {
   pendiente: 'Se activa al iniciar el viaje',
   acelerometro: 'Acelerómetro + GPS',
-  solo_gps: 'Solo GPS (este navegador no entrega el acelerómetro)',
+  solo_gps: 'Solo GPS (el acelerómetro no está entregando datos)',
   denegado: 'Solo GPS (no se dio permiso al sensor de movimiento)',
 }
+
+// Severidad de una alerta en vivo → nivel de riesgo (para el color de la marca).
+const NIVEL_DE_SEVERIDAD = { grave: 'alto', moderado: 'medio', leve: 'bajo' }
 
 export default function VistaViaje() {
   const { items } = useNotificaciones()
@@ -83,11 +94,14 @@ export default function VistaViaje() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
+  const [info, setInfo] = useState('')
   const [posicion, setPosicion] = useState(null)
   const [precision, setPrecision] = useState(null)
   const [direccion, setDireccion] = useState('')
   const [velocidad, setVelocidad] = useState(0)
   const [ruta, setRuta] = useState([])
+  const [marcasGuardadas, setMarcasGuardadas] = useState([])
+  const [cargadoEn, setCargadoEn] = useState(0)
   const [enviadas, setEnviadas] = useState(0)
   const [fallidas, setFallidas] = useState(0)
   const [alertaVisible, setAlertaVisible] = useState(null)
@@ -100,6 +114,8 @@ export default function VistaViaje() {
   const recorridoRef = useRef(null)
   const anterior = useRef(null)      // { punto, t, v (m/s), precision }
   const historialV = useRef([])      // [{ t, v }] últimos segundos, para saber si frena o acelera
+  const filtro = useRef(crearFiltroGps())
+  const ultimoPuntoRuta = useRef(null)
   const ultimoEnvio = useRef(0)
   const ultimoEventoGps = useRef(-Infinity)
   const ultimaDireccion = useRef(0)
@@ -109,31 +125,30 @@ export default function VistaViaje() {
   const sensorActivo = useRef(false)
   const ultimaFuerzaPintada = useRef(0)
   const alMovimientoRef = useRef(null)
+  const ocultoDesde = useRef(null)
 
   useEffect(() => { recorridoRef.current = recorrido }, [recorrido])
 
   const sinGps = typeof navigator === 'undefined' || !('geolocation' in navigator)
   const inseguro = typeof window !== 'undefined' && !window.isSecureContext
 
-  // ¿Hay un viaje abierto (por ejemplo, si se recargó la página)?
-  useEffect(() => {
-    leerJson('/viajes/actual')
-      .then((r) => setRecorrido(r.recorrido || null))
-      .catch((e) => setError(e.message))
-      .finally(() => setCargando(false))
+  // Ruta y frenadas ya guardadas en el servidor para este viaje.
+  const cargarViaje = useCallback(async (rec) => {
+    if (!rec) return
+    const [gps, incidentes] = await Promise.all([
+      leerJson(`/recorridos/${rec.id}/gps`).catch(() => []),
+      leerJson(`/recorridos/${rec.id}/incidentes-mapa`).catch(() => []),
+    ])
+    const puntos = (Array.isArray(gps) ? gps : [])
+      .map((p) => [Number(p.lat), Number(p.lng)])
+      .filter(([la, ln]) => Number.isFinite(la) && Number.isFinite(ln))
+    setRuta(puntos.slice(-MAX_PUNTOS_RUTA))
+    ultimoPuntoRuta.current = puntos[puntos.length - 1] || null
+    setMarcasGuardadas((Array.isArray(incidentes) ? incidentes : [])
+      .map((i) => ({ clave: `s-${i.id}`, lat: Number(i.lat), lng: Number(i.lng), tipo: i.tipo, nivel: i.nivel_riesgo, cuando: new Date(i.fecha) }))
+      .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng)))
+    setCargadoEn(Date.now())
   }, [])
-
-  // Alertas en vivo: vibrar y mostrar la más reciente en grande.
-  const alertasEnVivo = items.filter((i) => i.origen === 'en_vivo')
-  const ultima = alertasEnVivo[0]
-  useEffect(() => {
-    if (!ultima || ultima.clave === ultimaAlertaVista.current) return
-    ultimaAlertaVista.current = ultima.clave
-    setAlertaVisible(ultima)
-    if (navigator.vibrate) navigator.vibrate(ultima.severidad === 'grave' ? [300, 120, 300, 120, 300] : [250])
-    const t = setTimeout(() => setAlertaVisible(null), 8000)
-    return () => clearTimeout(t)
-  }, [ultima])
 
   const mantenerPantalla = useCallback(async () => {
     try {
@@ -145,12 +160,6 @@ export default function VistaViaje() {
     }
   }, [])
 
-  useEffect(() => {
-    const alVolver = () => { if (activoRef.current) mantenerPantalla() }
-    document.addEventListener('visibilitychange', alVolver)
-    return () => document.removeEventListener('visibilitychange', alVolver)
-  }, [mantenerPantalla])
-
   const enviar = useCallback(async (cuerpo) => {
     const rec = recorridoRef.current
     if (!rec) return
@@ -161,72 +170,6 @@ export default function VistaViaje() {
       setFallidas((n) => n + 1)
     }
   }, [])
-
-  // ---- GPS: se enciende al abrir la pantalla para mostrar dónde estás ----
-  const alMoverse = useCallback((pos) => {
-    const { latitude, longitude, accuracy, speed } = pos.coords
-    const punto = [latitude, longitude]
-    const t = pos.timestamp || Date.now()
-    const prev = anterior.current
-
-    const gpsDaVelocidad = Number.isFinite(speed) && speed !== null
-    let v = gpsDaVelocidad ? speed : 0
-    let a = 0
-    if (prev) {
-      const dt = (t - prev.t) / 1000
-      if (dt > 0.3) {
-        if (!gpsDaVelocidad) v = distanciaMetros(prev.punto, punto) / dt
-        if (accuracy <= PRECISION_MAXIMA_M && prev.precision <= PRECISION_MAXIMA_M) {
-          a = (v - prev.v) / dt
-          if (Math.abs(a) > 15) a = 0 // salto imposible: ruido del GPS
-        }
-      }
-    }
-    anterior.current = { punto, t, v, precision: accuracy }
-    historialV.current = [...historialV.current.filter((h) => t - h.t < 6000), { t, v }]
-
-    setPosicion(punto)
-    setPrecision(Math.round(accuracy))
-    setVelocidad(Math.round(v * 3.6))
-    setAviso('')
-
-    if (t - ultimaDireccion.current >= INTERVALO_DIRECCION_MS) {
-      ultimaDireccion.current = t
-      direccionDe(punto).then((d) => { if (d) setDireccion(d) }).catch(() => {})
-    }
-
-    if (!activoRef.current) return
-    setRuta((r) => (r.length >= MAX_PUNTOS_RUTA ? [...r.slice(-MAX_PUNTOS_RUTA + 1), punto] : [...r, punto]))
-    if (t - ultimoEnvio.current >= INTERVALO_ENVIO_MS) {
-      ultimoEnvio.current = t
-      // Con acelerómetro, las frenadas se envían como evento aparte (más precisas que el GPS).
-      // Solo con GPS: una misma frenada dura varios segundos; se reporta una vez cada 5 s.
-      let aEnviar = sensorActivo.current ? 0 : Math.round(a * 100) / 100
-      if (Math.abs(aEnviar) >= UMBRAL_EVENTO_GPS) {
-        if (t - ultimoEventoGps.current < ESPERA_ENTRE_EVENTOS_MS) aEnviar = 0
-        else ultimoEventoGps.current = t
-      }
-      enviar({
-        velocidad: Math.round(v * 3.6 * 10) / 10, // km/h
-        aceleracion: aEnviar, // m/s²
-        lat: latitude,
-        lng: longitude,
-      })
-    }
-  }, [enviar])
-
-  useEffect(() => {
-    if (sinGps || inseguro) return undefined
-    watchId.current = navigator.geolocation.watchPosition(
-      alMoverse,
-      (e) => setAviso(mensajeErrorGps(e)),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
-    )
-    return () => {
-      if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
-      watchId.current = null
-    }
-  }, [alMoverse, sinGps, inseguro])
 
   // ---- Acelerómetro: frenadas y aceleraciones bruscas ----
   const alEventoSensor = useCallback((magnitud) => {
@@ -262,6 +205,7 @@ export default function VistaViaje() {
   const encenderSensor = useCallback((permiso) => {
     // Siempre se escucha: algunos navegadores responden «denegado» y aun así envían
     // los datos. El estado pasa a «acelerómetro» con la primera lectura real del sensor.
+    window.removeEventListener('devicemotion', escucharMovimiento)
     detector.current = crearDetector()
     sensorActivo.current = false
     setSensor(permiso === 'denegado' ? 'denegado' : 'solo_gps')
@@ -274,6 +218,149 @@ export default function VistaViaje() {
     setFuerza(0)
   }, [escucharMovimiento])
 
+  const activar = useCallback((rec, permiso) => {
+    recorridoRef.current = rec
+    encenderSensor(permiso) // primero el sensor, para que las lecturas usen el acelerómetro
+    activoRef.current = true
+    setActivo(true)
+    guardarActivo(rec.id)
+    mantenerPantalla()
+  }, [encenderSensor, mantenerPantalla])
+
+  // Al abrir: ¿hay un viaje en curso? Se recupera su ruta y, si estaba activo, se retoma solo.
+  useEffect(() => {
+    let vigente = true
+    leerJson('/viajes/actual')
+      .then(async (r) => {
+        if (!vigente) return
+        const rec = r.recorrido || null
+        setRecorrido(rec)
+        if (!rec) { guardarActivo(null); return }
+        await cargarViaje(rec)
+        if (vigente && leerActivo() === rec.id) {
+          activar(rec, 'permitido')
+          setInfo('Retomamos tu viaje donde iba. Si cambiaste de aplicación, el tramo en que la pantalla estuvo fuera no quedó registrado.')
+        }
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => { if (vigente) setCargando(false) })
+    return () => { vigente = false }
+  }, [cargarViaje, activar])
+
+  // Al volver a la pantalla: se reactiva el bloqueo de pantalla, se avisa del hueco y se sincroniza la ruta.
+  useEffect(() => {
+    const alCambiar = () => {
+      if (document.visibilityState === 'hidden') {
+        ocultoDesde.current = Date.now()
+        return
+      }
+      if (!activoRef.current) return
+      mantenerPantalla()
+      const fuera = ocultoDesde.current ? Date.now() - ocultoDesde.current : 0
+      ocultoDesde.current = null
+      if (fuera >= AUSENCIA_AVISO_MS) {
+        const min = Math.max(1, Math.round(fuera / 60000))
+        setInfo(`Estuviste fuera de esta pantalla cerca de ${min} min: en ese tiempo el navegador no deja registrar la ubicación. Mantén «Mi viaje» abierta hasta finalizar.`)
+        cargarViaje(recorridoRef.current)
+      }
+    }
+    document.addEventListener('visibilitychange', alCambiar)
+    return () => document.removeEventListener('visibilitychange', alCambiar)
+  }, [mantenerPantalla, cargarViaje])
+
+  // Alertas en vivo: vibrar y mostrar la más reciente en grande.
+  const alertasEnVivo = items.filter((i) => i.origen === 'en_vivo')
+  const ultima = alertasEnVivo[0]
+  useEffect(() => {
+    if (!ultima || ultima.clave === ultimaAlertaVista.current) return
+    ultimaAlertaVista.current = ultima.clave
+    setAlertaVisible(ultima)
+    if (navigator.vibrate) navigator.vibrate(ultima.severidad === 'grave' ? [300, 120, 300, 120, 300] : [250])
+    const t = setTimeout(() => setAlertaVisible(null), 8000)
+    return () => clearTimeout(t)
+  }, [ultima])
+
+  // Marcas del mapa: las guardadas en el servidor + las alertas que llegaron después de cargarlas.
+  const marcas = [
+    ...marcasGuardadas,
+    ...alertasEnVivo
+      .filter((a) => recorrido && a.recorrido_id === recorrido.id && Number.isFinite(a.lat) && Number.isFinite(a.lng) && a.cuando?.getTime?.() > cargadoEn)
+      .map((a) => ({ clave: a.clave, lat: a.lat, lng: a.lng, tipo: a.tipo, nivel: NIVEL_DE_SEVERIDAD[a.severidad] || 'bajo', cuando: a.cuando })),
+  ].sort((a, b) => b.cuando - a.cuando)
+
+  // ---- GPS: se enciende al abrir la pantalla para mostrar dónde estás ----
+  const alMoverse = useCallback((pos) => {
+    const { latitude, longitude, accuracy, speed } = pos.coords
+    const t = pos.timestamp || Date.now()
+    const prev = anterior.current
+    const crudo = [latitude, longitude]
+
+    const gpsDaVelocidad = Number.isFinite(speed) && speed !== null
+    let v = gpsDaVelocidad ? speed : 0
+    let a = 0
+    if (prev) {
+      const dt = (t - prev.t) / 1000
+      if (dt > 0.3) {
+        if (!gpsDaVelocidad) v = distanciaMetros(prev.punto, crudo) / dt
+        if (accuracy <= PRECISION_MAXIMA_M && prev.precision <= PRECISION_MAXIMA_M) {
+          a = (v - prev.v) / dt
+          if (Math.abs(a) > 15) a = 0 // salto imposible: ruido del GPS
+        }
+      }
+    }
+
+    // Posición filtrada y suavizada (las lecturas de más de 50 m de error no mueven la ruta).
+    const f = filtro.current.procesar({ lat: latitude, lng: longitude, precision: accuracy, velocidad: v, t })
+    const punto = [f.lat, f.lng]
+    anterior.current = { punto, t, v, precision: accuracy }
+    historialV.current = [...historialV.current.filter((h) => t - h.t < 6000), { t, v }]
+
+    setPosicion(punto)
+    setPrecision(Math.round(accuracy))
+    setVelocidad(Math.round(v * 3.6))
+    setAviso(f.util ? '' : `Señal GPS débil (±${Math.round(accuracy)} m): esperando una ubicación más precisa…`)
+
+    if (t - ultimaDireccion.current >= INTERVALO_DIRECCION_MS) {
+      ultimaDireccion.current = t
+      direccionDe(punto).then((d) => { if (d) setDireccion(d) }).catch(() => {})
+    }
+
+    if (!activoRef.current) return
+    if (f.util && agregaPunto(ultimoPuntoRuta.current, punto, accuracy, v)) {
+      ultimoPuntoRuta.current = punto
+      setRuta((r) => (r.length >= MAX_PUNTOS_RUTA ? [...r.slice(-MAX_PUNTOS_RUTA + 1), punto] : [...r, punto]))
+    }
+    if (t - ultimoEnvio.current >= INTERVALO_ENVIO_MS) {
+      ultimoEnvio.current = t
+      // Con acelerómetro, las frenadas se envían como evento aparte (más precisas que el GPS).
+      // Solo con GPS: una misma frenada dura varios segundos; se reporta una vez cada 5 s.
+      let aEnviar = sensorActivo.current ? 0 : Math.round(a * 100) / 100
+      if (Math.abs(aEnviar) >= UMBRAL_EVENTO_GPS) {
+        if (t - ultimoEventoGps.current < ESPERA_ENTRE_EVENTOS_MS) aEnviar = 0
+        else ultimoEventoGps.current = t
+      }
+      enviar({
+        velocidad: Math.round(v * 3.6 * 10) / 10, // km/h
+        aceleracion: aEnviar, // m/s²
+        // Una ubicación imprecisa no se guarda: la velocidad sí.
+        ...(f.util ? { lat: f.lat, lng: f.lng } : {}),
+      })
+    }
+  }, [enviar])
+
+  useEffect(() => {
+    if (sinGps || inseguro) return undefined
+    watchId.current = navigator.geolocation.watchPosition(
+      alMoverse,
+      (e) => setAviso(mensajeErrorGps(e)),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+    )
+    return () => {
+      if (watchId.current !== null) navigator.geolocation.clearWatch(watchId.current)
+      watchId.current = null
+    }
+  }, [alMoverse, sinGps, inseguro])
+
   useEffect(() => () => {
     window.removeEventListener('devicemotion', escucharMovimiento)
     wakeLock.current?.release?.().catch(() => {})
@@ -282,17 +369,20 @@ export default function VistaViaje() {
   // ---- Iniciar / finalizar ----
   const iniciar = async () => {
     setError('')
+    setInfo('')
     // iPhone: el permiso del sensor se pide en el mismo toque del botón.
     const permiso = pedirPermisoMovimiento()
     try {
       const r = await leerJson('/viajes/iniciar', { method: 'POST' })
-      recorridoRef.current = r.recorrido
       setRecorrido(r.recorrido)
-      if (!r.retomado) { setRuta([]); setEnviadas(0); setFallidas(0); setEventos(0) }
-      encenderSensor(await permiso) // primero el sensor, para que las lecturas usen el acelerómetro
-      activoRef.current = true
-      setActivo(true)
-      mantenerPantalla()
+      if (r.retomado) {
+        await cargarViaje(r.recorrido)
+      } else {
+        setRuta([]); setMarcasGuardadas([]); setCargadoEn(Date.now())
+        ultimoPuntoRuta.current = null
+        setEnviadas(0); setFallidas(0); setEventos(0)
+      }
+      activar(r.recorrido, await permiso)
     } catch (e) {
       setError(e.message)
     }
@@ -300,8 +390,10 @@ export default function VistaViaje() {
 
   const finalizar = async () => {
     setError('')
+    setInfo('')
     activoRef.current = false
     setActivo(false)
+    guardarActivo(null)
     apagarSensor()
     wakeLock.current?.release?.().catch(() => {})
     wakeLock.current = null
@@ -309,9 +401,15 @@ export default function VistaViaje() {
       await leerJson(`/viajes/${recorrido.id}/finalizar`, { method: 'POST' })
       setRecorrido(null)
       setSensor('pendiente')
+      setInfo('Viaje guardado. Puedes verlo en «Mis viajes».')
     } catch (e) {
       setError(e.message)
     }
+  }
+
+  // iPhone: si el viaje se retomó solo, el sensor necesita un toque para volver a dar permiso.
+  const reactivarSensor = async () => {
+    encenderSensor(await pedirPermisoMovimiento())
   }
 
   const probarAlerta = () => {
@@ -332,6 +430,7 @@ export default function VistaViaje() {
       )}
       {error && <div className="errorbox" role="alert" style={{ margin: '0 0 12px' }}>{error}</div>}
       {aviso && <div className="errorbox" role="status" style={{ margin: '0 0 12px' }}>{aviso}</div>}
+      {info && <div className="okbox" role="status" style={{ margin: '0 0 12px' }} onClick={() => setInfo('')}>{info}</div>}
 
       {alertaVisible && (
         <div className={`viaje-alerta ${alertaVisible.severidad}`} role="alert" onClick={() => setAlertaVisible(null)}>
@@ -367,6 +466,9 @@ export default function VistaViaje() {
         {activo && sensor === 'acelerometro' && (
           <span className="mono">Fuerza {fuerza.toFixed(1)} m/s² · {eventos} evento(s)</span>
         )}
+        {activo && sensor !== 'acelerometro' && (
+          <button type="button" className="login-link" style={{ padding: 0 }} onClick={reactivarSensor}>Activar sensor de movimiento</button>
+        )}
       </div>
 
       <div className="viaje-acciones">
@@ -391,28 +493,39 @@ export default function VistaViaje() {
             attribution='&copy; OpenStreetMap contributors'
           />
           {ruta.length > 1 && <Polyline positions={ruta} pathOptions={{ color: '#3dd68c', weight: 5 }} />}
+          {marcas.map((m) => {
+            const r = riesgoDe(m.nivel)
+            return (
+              <CircleMarker key={m.clave} center={[m.lat, m.lng]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: r.color, fillOpacity: 1 }}>
+                <Tooltip direction="top" offset={[0, -8]}>{etiquetaTipo(m.tipo)} · {r.etiqueta} · {formatearHora(m.cuando)}</Tooltip>
+              </CircleMarker>
+            )
+          })}
           {posicion && (
             <CircleMarker center={posicion} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#3b82f6', fillOpacity: 1 }}>
               <Tooltip direction="top" offset={[0, -10]} permanent>Estás aquí</Tooltip>
             </CircleMarker>
           )}
-          <SeguirPosicion posicion={posicion} seguir={activo} />
+          <SeguirPosicion posicion={posicion} seguir={activo} ruta={ruta} />
         </MapContainer>
       </div>
 
-      <h3 className="sec">Alertas de este viaje ({alertasEnVivo.length})</h3>
+      <h3 className="sec">Eventos de este viaje ({marcas.length})</h3>
       <div className="panel">
-        {alertasEnVivo.length === 0 && <div className="empty">Sin alertas. Conduce con cuidado.</div>}
-        {alertasEnVivo.slice(0, 10).map((a) => (
-          <div key={a.clave} className="viaje-fila">
-            <span className={`badge ${a.severidad === 'grave' ? 'bad' : a.severidad === 'moderado' ? 'warn' : 'ok'}`}>{a.severidad}</span>
-            <span>{a.mensaje}</span>
-            <span className="mono">{formatearHora(a.cuando)}</span>
-          </div>
-        ))}
+        {marcas.length === 0 && <div className="empty">Sin eventos. Conduce con cuidado.</div>}
+        {marcas.slice(0, 20).map((m) => {
+          const r = riesgoDe(m.nivel)
+          return (
+            <div key={m.clave} className="viaje-fila">
+              <span className={`badge ${r.badge}`}>{r.etiqueta}</span>
+              <span>{etiquetaTipo(m.tipo)}</span>
+              <span className="mono">{formatearHora(m.cuando)}</span>
+            </div>
+          )
+        })}
       </div>
       <p className="field-hint" style={{ marginTop: 10 }}>
-        Pon el teléfono fijo en un soporte del vehículo y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de enviar la ubicación y los sensores.
+        Pon el teléfono fijo en un soporte del vehículo y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación y los sensores hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba.
       </p>
     </div>
   )

@@ -305,3 +305,10 @@ tr.clickrow { cursor: pointer; }
 .viaje-sensor b { color: var(--text); font-weight: 600; }
 .login-link { background: none; border: none; color: var(--safe); font: inherit; font-size: 13px; cursor: pointer; padding: 8px 0 0; text-align: center; text-decoration: underline; }
 .login-link:hover { filter: brightness(1.15); }
+/* Mis viajes (conductor) */
+.misviajes { display: grid; grid-template-columns: 280px 1fr; gap: 14px; align-items: start; }
+.misviajes-lista { max-height: 70vh; overflow-y: auto; }
+.misviajes-item { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); color: var(--text); padding: 11px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+.misviajes-item span { color: var(--muted); font-size: 12px; }
+.misviajes-item.activo { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--safe); }
+@media (max-width: 860px) { .misviajes { grid-template-columns: 1fr; } .misviajes-lista { max-height: 240px; } }

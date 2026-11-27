@@ -3,10 +3,12 @@
 //   POST /viajes/iniciar           crea (o retoma) el recorrido en curso del conductor
 //   GET  /viajes/actual            recorrido en curso del conductor (o null)
 //   POST /viajes/:id/finalizar     cierra el recorrido (fecha_fin)
+//   GET  /viajes                   «Mis viajes»: recorridos del conductor con su resumen
+// La ruta y las frenadas de un viaje se piden a /recorridos/:id/gps y /recorridos/:id/incidentes-mapa.
 // Las lecturas (velocidad, aceleración, lat, lng) se envían a POST /lecturas con el token.
 
 const express = require('express');
-const { esUuid } = require('./validaciones');
+const { esUuid, enteroAcotado } = require('./validaciones');
 const { normalizarRol } = require('./middlewareRol');
 const { registrarAuditoria } = require('./auditoria');
 const { responderError } = require('./manejarError');
@@ -91,6 +93,38 @@ function crearRutasViaje({ prisma, verificarToken }) {
   router.get('/viajes/actual', verificarToken, soloConductor, async (req, res) => {
     try {
       res.json({ recorrido: await recorridoAbierto(req.conductor.id), conductor_id: req.conductor.id });
+    } catch (error) {
+      responderError(res, error);
+    }
+  });
+
+  // «Mis viajes»: los recorridos del conductor con un resumen de cada uno.
+  router.get('/viajes', verificarToken, soloConductor, async (req, res) => {
+    try {
+      const recorridos = await prisma.recorridos.findMany({
+        where: { conductor_id: req.conductor.id },
+        orderBy: { fecha_inicio: 'desc' },
+        take: enteroAcotado(req.query.limite, 30, 1, 100),
+      });
+      const viajes = await Promise.all(recorridos.map(async (r) => {
+        const [lecturas, incidentes] = await Promise.all([
+          prisma.lecturas_sensor.count({ where: { recorrido_id: r.id } }),
+          prisma.incidentes.findMany({ where: { recorrido_id: r.id }, select: { tipo: true, nivel_riesgo: true } }),
+        ]);
+        const porTipo = {};
+        for (const i of incidentes) porTipo[i.tipo || 'otro'] = (porTipo[i.tipo || 'otro'] || 0) + 1;
+        return {
+          id: r.id,
+          fecha_inicio: r.fecha_inicio,
+          fecha_fin: r.fecha_fin || null,
+          en_curso: !r.fecha_fin,
+          lecturas,
+          total_incidentes: incidentes.length,
+          graves: incidentes.filter((i) => i.nivel_riesgo === 'alto').length,
+          por_tipo: porTipo,
+        };
+      }));
+      res.json(viajes);
     } catch (error) {
       responderError(res, error);
     }

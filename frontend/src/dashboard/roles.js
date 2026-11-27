@@ -36,6 +36,7 @@ const SOLO_CONDUCTOR = [ROLES.CONDUCTOR]
 export const PESTANAS = [
   // Modo conductor: el celular envía su GPS y recibe las alertas en vivo.
   { id: 'viaje', etiqueta: 'Mi viaje', icono: 'camion', roles: SOLO_CONDUCTOR, titulo: 'Mi viaje', sub: 'Tu ubicación en el mapa y las alertas de riesgo en tiempo real.' },
+  { id: 'misviajes', etiqueta: 'Mis viajes', icono: 'mapa', roles: SOLO_CONDUCTOR, titulo: 'Mis viajes', sub: 'Tus viajes guardados: la ruta, dónde ocurrió cada evento y tu nivel de seguridad.' },
   { id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', roles: MONITOREO, titulo: 'Panel de seguridad de flota', sub: 'Vista general en vivo de la operación.' },
   { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Seguimiento del conductor y registro del incidente con su imagen.' },
   // El mapa de incidentes de la flota es para quien supervisa; el conductor ve su ruta en «Mi viaje».

@@ -55,6 +55,11 @@ Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registr
 ### Mi viaje (conductor, en el celular)
 Abre el dashboard **con https** en el celular y entra como conductor: al permitir la ubicación ves «Estás en: calle, barrio, ciudad» y tu punto en el mapa. Pulsa **Iniciar viaje** (en iPhone permite también el sensor de movimiento). El GPS da la ruta y la velocidad; el **acelerómetro** detecta frenadas bruscas y aceleraciones repentinas (US-02 y US-03). Las alertas de frenada, aceleración y exceso de velocidad aparecen en grande y el teléfono vibra. Mantén la pantalla abierta durante el viaje y pulsa **Finalizar viaje** al terminar. Guía completa: `docs/GUIA-PRUEBAS-CELULAR.md`.
 
+Durante el viaje, cada frenada brusca, aceleración repentina o exceso de velocidad queda **marcado en el mapa** en el punto donde ocurrió (verde leve, naranja moderado, rojo grave). Si cambias de aplicación o el celular recarga la página, al volver el viaje **se retoma solo** con la ruta y las marcas guardadas; el tramo en que la pantalla estuvo fuera no queda registrado (limitación de los navegadores). El GPS se filtra: las lecturas con más de 50 m de error no se usan y la ruta se suaviza.
+
+### Mis viajes (conductor)
+Lista de tus viajes con fecha, duración y cantidad de eventos. Al tocar uno ves la ruta completa en el mapa con cada evento marcado, la distancia recorrida y el nivel de seguridad del viaje.
+
 ### Usuarios y permisos (administrador)
 **+ Agregar usuario** crea un usuario con el rol que elijas (conductor, supervisor, gerente o administrador). En la lista, cambia el **rol** con el selector de cada fila o pulsa **Desactivar** para que esa persona ya no pueda iniciar sesión (**Activar** lo revierte). Tu propio usuario no se puede desactivar ni perder el rol de administrador. Quien cambie de rol debe volver a iniciar sesión para verlo.
 
@@ -102,6 +107,7 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | `GET /flotas`, `POST /flotas`, `GET /flotas/miembros`, `PUT /flotas/asignar` | sesión / administrador | Varias flotas (US-34) |
 | `POST /integraciones/clientes`, `GET /integraciones/clientes`, `POST /integraciones/clientes/:id/rotar-clave`, `PUT /integraciones/clientes/:id/desactivar`, `GET /integraciones/webhooks` | administrador | Sistemas externos y sus claves (US-35) |
 | `POST /viajes/iniciar`, `GET /viajes/actual`, `POST /viajes/:id/finalizar` | conductor | Viaje desde el celular: crea o retoma el recorrido en curso y lo cierra |
+| `GET /viajes?limite=30` | conductor | «Mis viajes»: sus recorridos con lecturas, eventos por tipo y cantidad de graves |
 | `POST /lecturas` `{recorrido_id, velocidad, aceleracion, lat?, lng?}` con token de conductor | conductor | Lectura del celular con GPS; solo en sus propios recorridos; genera alertas de frenada (aceleración ≤ −3), aceleración repentina (≥ +3) y exceso de velocidad |
 | `GET /api/externa/v1/incidentes`, `GET /api/externa/v1/niveles-riesgo` | sistema externo (`x-api-key`) | Datos de su flota, con límite por minuto (US-35, ver `docs/US-35-api-integracion.md`) |
 
