@@ -21,4 +21,4 @@ Encontrados al revisar el código y probarlo de punta a punta. Estado: ✅ corre
 Winston (logs) y Sentry (errores) quedaron configurados por Julián; en producción definir `NODE_ENV=production` y `SENTRY_DSN`. Los fallos de correo y de notificaciones se registran sin interrumpir la petición.
 
 ## Cómo se verificó
-52 pruebas automáticas (`npm test`) + 13 pasos en navegador real en la primera revisión. Los puntos 5–8 y 10 se corrigieron después (US-28, US-39 y cierre del Sprint 11); hoy `npm test` corre 96 pruebas, entre ellas las de acceso sin credenciales (US-28), rangos de umbrales y errores 500 (`tests/umbrales.test.js`). Las pruebas usan base simulada.
+52 pruebas automáticas (`npm test`) + 13 pasos en navegador real en la primera revisión. Los puntos 5–8 y 10 se corrigieron después (US-28, US-39 y ampliación del Sprint 10); hoy `npm test` corre 100 pruebas, entre ellas las de acceso sin credenciales (US-28), rangos de umbrales y errores 500 (`tests/umbrales.test.js`) y gestión de usuarios (`tests/usuarios.test.js`). Las pruebas usan base simulada.

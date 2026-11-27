@@ -5,7 +5,7 @@
 
 ## 1. Datos para abrir (5 min)
 
-- 11 sprints, 40 historias, 162 puntos (ver `US-37-resultados-finales.md`).
+- 10 sprints (el último con una ampliación), 40 historias, 162 puntos (ver `US-37-resultados-finales.md`).
 - Cambios no planificados: US-38, US-39 y US-40 (ver `US-29-informe-final.md`, sección 4).
 
 ## 2. ¿Qué funcionó y seguimos haciendo? (15 min)
