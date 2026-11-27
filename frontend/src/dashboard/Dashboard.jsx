@@ -21,10 +21,12 @@ import VistaInicio from './vistas/VistaInicio'
 import VistaMapa from './vistas/VistaMapa'
 import VistaReportes from './vistas/VistaReportes'
 import VistaUsuarios from './vistas/VistaUsuarios'
+import VistaViaje from './vistas/VistaViaje'
 
 function pestanaInicial(permitidas) {
   const deHash = window.location.hash.replace('#', '')
-  return permitidas.some((p) => p.id === deHash) ? deHash : 'inicio'
+  // Sin pestaña en la dirección, se abre la primera del rol (el conductor entra a «Mi viaje»).
+  return permitidas.some((p) => p.id === deHash) ? deHash : (permitidas[0]?.id || 'inicio')
 }
 
 function Campana() {
@@ -68,6 +70,7 @@ function Contenido({ usuario }) {
   }, [usuario])
 
   const vista = {
+    viaje: <VistaViaje />,
     inicio: <VistaInicio rango={rango} onIrA={ir} />,
     camara: <VistaCamara />,
     mapa: <VistaMapa />,

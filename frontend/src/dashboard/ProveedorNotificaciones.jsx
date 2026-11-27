@@ -54,12 +54,8 @@ export default function ProveedorNotificaciones({ children, usuario }) {
     socket.on('connect', () => {
       setConectado(true)
       if (usuario?.rol === 'conductor') {
-        apiFetch('/conductores')
-          .then((r) => (r.ok ? r.json() : []))
-          .then((lista) => {
-            if (lista[0]?.id) socket.emit('registrar_conductor', lista[0].id)
-          })
-          .catch(() => {})
+        // El servidor identifica al conductor por su token y solo le envía sus alertas.
+        socket.emit('registrar_conductor', obtenerToken())
       } else {
         // US-34: con el token el servidor sabe la flota y solo envía sus alertas.
         socket.emit('registrar_supervisor', obtenerToken())

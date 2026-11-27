@@ -52,6 +52,9 @@ Cuatro valores: nivel de seguridad bajo (0–100), incidentes repetidos (1–50)
 ### Historial de auditoría (administrador)
 Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registro de usuario, creación de usuario, cambio de rol, desactivación, cambio de configuración, exportaciones, claves de sistemas externos). Filtra por usuario, acción y fechas; 20 filas por página con **Anterior / Siguiente**.
 
+### Mi viaje (conductor, en el celular)
+Abre el dashboard **con https** en el celular y entra como conductor: al permitir la ubicación ves «Estás en: calle, barrio, ciudad» y tu punto en el mapa. Pulsa **Iniciar viaje** (en iPhone permite también el sensor de movimiento). El GPS da la ruta y la velocidad; el **acelerómetro** detecta frenadas bruscas y aceleraciones repentinas (US-02 y US-03). Las alertas de frenada, aceleración y exceso de velocidad aparecen en grande y el teléfono vibra. Mantén la pantalla abierta durante el viaje y pulsa **Finalizar viaje** al terminar. Guía completa: `docs/GUIA-PRUEBAS-CELULAR.md`.
+
 ### Usuarios y permisos (administrador)
 **+ Agregar usuario** crea un usuario con el rol que elijas (conductor, supervisor, gerente o administrador). En la lista, cambia el **rol** con el selector de cada fila o pulsa **Desactivar** para que esa persona ya no pueda iniciar sesión (**Activar** lo revierte). Tu propio usuario no se puede desactivar ni perder el rol de administrador. Quien cambie de rol debe volver a iniciar sesión para verlo.
 
@@ -96,9 +99,11 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | `GET /ia/recorridos-recientes`, `GET /ia/estado` | sesión / administrador | Clasificación de riesgo por IA (US-38) |
 | `GET /flotas`, `POST /flotas`, `GET /flotas/miembros`, `PUT /flotas/asignar` | sesión / administrador | Varias flotas (US-34) |
 | `POST /integraciones/clientes`, `GET /integraciones/clientes`, `POST /integraciones/clientes/:id/rotar-clave`, `PUT /integraciones/clientes/:id/desactivar`, `GET /integraciones/webhooks` | administrador | Sistemas externos y sus claves (US-35) |
+| `POST /viajes/iniciar`, `GET /viajes/actual`, `POST /viajes/:id/finalizar` | conductor | Viaje desde el celular: crea o retoma el recorrido en curso y lo cierra |
+| `POST /lecturas` `{recorrido_id, velocidad, aceleracion, lat?, lng?}` con token de conductor | conductor | Lectura del celular con GPS; solo en sus propios recorridos; genera alertas de frenada (aceleración ≤ −3), aceleración repentina (≥ +3) y exceso de velocidad |
 | `GET /api/externa/v1/incidentes`, `GET /api/externa/v1/niveles-riesgo` | sistema externo (`x-api-key`) | Datos de su flota, con límite por minuto (US-35, ver `docs/US-35-api-integracion.md`) |
 
-Eventos Socket.io: `alerta` (a `conductor:<id>`), `alerta_flota` y `notificacion` (a la sala de la flota del usuario, `flota:<id>`, o a `flota:todas` para quien ve todas las flotas — US-34).
+Eventos Socket.io: `alerta` (a `conductor:<id>`; el conductor se registra con `registrar_conductor` enviando su token), `alerta_flota` y `notificacion` (a la sala de la flota del usuario, `flota:<id>`, o a `flota:todas` para quien ve todas las flotas — US-34).
 
 Webhooks (US-35): ante un evento crítico se hace `POST` firmado (`X-DriveGuard-Firma`) a la URL de cada sistema externo activo de la flota.
 

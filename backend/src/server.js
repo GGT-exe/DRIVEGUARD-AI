@@ -27,6 +27,8 @@ const { enviarCorreoNotificacion } = require('./correo');             // Histori
 const { crearRutasNotificaciones } = require('./rutasNotificaciones'); // Historia 21
 const { crearRutasAuditoria } = require('./rutasAuditoria');          // Historia 23
 const { crearRutasUsuarios } = require('./rutasUsuarios');            // US-19
+const { crearRutasViaje, coordenadasValidas, cruzaLimiteVelocidad } = require('./rutasViaje'); // modo conductor (celular)
+const { normalizarRol } = require('./middlewareRol');
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -35,7 +37,7 @@ const { transportePorDefecto } = require('./correo');                           
 const { clasificarRecorrido, estadoIa } = require('./iaRiesgo');                // US-32 / US-38
 const { crearRutasFlotas } = require('./rutasFlotas');                          // US-34
 const { crearRutasIntegracion, notificarWebhooks } = require('./integracionExterna'); // US-35
-const { obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, validarRangoUmbral } = require('./umbralesLectura'); // H26 #8, US-22
+const { obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, clasificarAceleracion, validarRangoUmbral } = require('./umbralesLectura'); // H26 #8, US-22
 
 // US-34: un usuario asignado a una flota (que no sea administrador) solo ve esa flota.
 function flotaDelUsuario(usuario) {
@@ -213,6 +215,9 @@ app.use(crearRutasAuditoria({ prisma, verificarToken, verificarRol }));
 // US-19 — el administrador crea usuarios con cualquier rol, cambia roles y desactiva
 app.use(crearRutasUsuarios({ prisma, verificarToken, verificarRol }));
 
+// Modo conductor: el celular inicia y finaliza su recorrido y envía GPS + velocidad a /lecturas
+app.use(crearRutasViaje({ prisma, verificarToken }));
+
 // US-30 — ranking y tendencias de riesgo por conductor (gerente / administrador)
 app.use(crearRutasRanking({ prisma, verificarToken, verificarRol }));
 
@@ -378,7 +383,25 @@ app.post('/incidentes', limiteSimulador, verificarTokenOClave, async (req, res) 
 // H26 #8: los umbrales se leen de la pantalla «Umbrales» (configuraciones_umbral).
 app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
-    const { velocidad, aceleracion, recorrido_id, conductor_id } = req.body;
+    const { velocidad, aceleracion, recorrido_id, lat, lng } = req.body;
+    let { conductor_id } = req.body;
+
+    // Modo conductor desde el celular: solo puede escribir en sus propios recorridos,
+    // y el conductor que recibe la alerta sale del token (no de lo que envíe el cliente).
+    if (req.usuario && normalizarRol(req.usuario.rol) === 'conductor') {
+      const conductor = await obtenerConductorUsuario(prisma, req.usuario);
+      const propio = conductor && esUuid(recorrido_id) && await prisma.recorridos.findFirst({
+        where: { id: recorrido_id, conductor_id: conductor.id },
+        select: { id: true },
+      });
+      if (!propio) return res.status(403).json({ error: 'Ese recorrido no es tuyo o no existe' });
+      conductor_id = conductor.id;
+    }
+
+    const ubicacion = coordenadasValidas(lat, lng);
+    if ((lat !== undefined || lng !== undefined) && !ubicacion) {
+      return res.status(400).json({ error: 'lat debe estar entre -90 y 90 y lng entre -180 y 180' });
+    }
 
     const nuevaLectura = await prisma.lecturas_sensor.create({
       data: {
@@ -387,12 +410,37 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
         recorrido_id: recorrido_id || null,
       },
     });
+    // GPS del celular: la ubicación va en la misma lectura (PostGIS no se puede escribir con Prisma).
+    if (ubicacion && typeof prisma.$executeRaw === 'function') {
+      await prisma.$executeRaw`
+        UPDATE lecturas_sensor SET ubicacion = ST_SetSRID(ST_MakePoint(${ubicacion.lng}, ${ubicacion.lat}), 4326)
+        WHERE id = ${nuevaLectura.id}::uuid
+      `;
+    }
 
     console.log('Lectura guardada:', nuevaLectura);
 
     // Historia 21 — si esta lectura es un evento de riesgo, al final se evalúa el recorrido.
     const umbrales = await obtenerUmbralesLectura(prisma);
     let huboEventoRiesgo = typeof velocidad === 'number' && velocidad > umbrales.LIMITE_VELOCIDAD;
+
+    // Exceso de velocidad: un incidente y una alerta cuando el conductor PASA el límite
+    // (no en cada lectura mientras sigue por encima).
+    if (recorrido_id && cruzaLimiteVelocidad(recorrido_id, velocidad, umbrales.LIMITE_VELOCIDAD)) {
+      const nivelRiesgo = velocidad >= umbrales.LIMITE_VELOCIDAD + 20 ? 'alto' : 'medio';
+      await prisma.incidentes.create({
+        data: { recorrido_id, tipo: 'exceso_velocidad', nivel_riesgo: nivelRiesgo, fecha: new Date() },
+      });
+      if (conductor_id) {
+        emitirAlerta(conductor_id, {
+          tipo: 'exceso_velocidad',
+          severidad: nivelRiesgo === 'alto' ? SEVERIDAD.GRAVE : SEVERIDAD.MODERADA,
+          mensaje: `Exceso de velocidad: ${Math.round(velocidad)} km/h (límite ${umbrales.LIMITE_VELOCIDAD})`,
+          recorrido_id,
+          ...(ubicacion || {}),
+        });
+      }
+    }
 
     const nivelFrenada = clasificarFrenada(aceleracion, umbrales);
     if (nivelFrenada) {
@@ -424,10 +472,30 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
         if (conductor_id) {
           emitirAlerta(conductor_id, {
             tipo: tipo,
-            severidad: nivelRiesgo === 'alto' ? SEVERIDAD.GRAVE : SEVERIDAD.MODERADA,
+            severidad: nivelRiesgo === 'alto' ? SEVERIDAD.GRAVE : nivelRiesgo === 'medio' ? SEVERIDAD.MODERADA : SEVERIDAD.LEVE,
             mensaje: 'Frenada brusca detectada',
+            recorrido_id,
+            ...(ubicacion || {}),
           });
         }
+      }
+    }
+
+    // US-03 — aceleración repentina (el celular la detecta con el acelerómetro).
+    const nivelArranque = recorrido_id ? clasificarAceleracion(aceleracion, umbrales) : null;
+    if (nivelArranque) {
+      await prisma.incidentes.create({
+        data: { recorrido_id, tipo: 'aceleracion_repentina', nivel_riesgo: nivelArranque, fecha: new Date() },
+      });
+      huboEventoRiesgo = true;
+      if (conductor_id) {
+        emitirAlerta(conductor_id, {
+          tipo: 'aceleracion_repentina',
+          severidad: nivelArranque === 'alto' ? SEVERIDAD.GRAVE : nivelArranque === 'medio' ? SEVERIDAD.MODERADA : SEVERIDAD.LEVE,
+          mensaje: 'Aceleración repentina detectada',
+          recorrido_id,
+          ...(ubicacion || {}),
+        });
       }
     }
 
@@ -546,6 +614,14 @@ app.get('/ia/recorridos-recientes', verificarToken, verificarRol('supervisor', '
 app.post('/gps', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
     const { lat, lng, recorrido_id } = req.body;
+    if (!esUuid(recorrido_id) || !coordenadasValidas(lat, lng)) {
+      return res.status(400).json({ error: 'recorrido_id (UUID), lat y lng válidos son obligatorios' });
+    }
+    if (req.usuario && normalizarRol(req.usuario.rol) === 'conductor') {
+      const conductor = await obtenerConductorUsuario(prisma, req.usuario);
+      const propio = conductor && await prisma.recorridos.findFirst({ where: { id: recorrido_id, conductor_id: conductor.id }, select: { id: true } });
+      if (!propio) return res.status(403).json({ error: 'Ese recorrido no es tuyo o no existe' });
+    }
 
     await prisma.$executeRaw`
       INSERT INTO lecturas_sensor (recorrido_id, ubicacion)

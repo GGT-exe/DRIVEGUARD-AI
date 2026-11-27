@@ -39,6 +39,15 @@ function clasificarFrenada(aceleracion, u) {
   return 'bajo';
 }
 
+// US-03 — aceleración repentina: mismos umbrales de la frenada, en positivo
+// (por defecto desde +3 m/s² bajo, +4,5 medio, +6 alto).
+function clasificarAceleracion(aceleracion, u) {
+  if (typeof aceleracion !== 'number' || aceleracion < -u.UMBRAL_FRENADA_BRUSCA) return null;
+  if (aceleracion >= -u.UMBRAL_FRENADA_ALTO) return 'alto';
+  if (aceleracion >= -u.UMBRAL_FRENADA_MEDIO) return 'medio';
+  return 'bajo';
+}
+
 // US-22 — rangos permitidos (los mismos de la pantalla ConfiguracionUmbrales.jsx).
 // El backend los valida para que un valor fuera de rango nunca se guarde, aunque no venga de la pantalla.
 const RANGOS_UMBRAL = {
@@ -60,5 +69,5 @@ function validarRangoUmbral(clave, valor) {
 }
 
 module.exports = {
-  POR_DEFECTO, RANGOS_UMBRAL, obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, validarRangoUmbral,
+  POR_DEFECTO, RANGOS_UMBRAL, obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, clasificarAceleracion, validarRangoUmbral,
 };

@@ -39,6 +39,7 @@ const TIPOS = {
   proximidad: 'Proximidad peligrosa',
   distraccion: 'Distracción del conductor',
   exceso_velocidad: 'Exceso de velocidad',
+  aceleracion_repentina: 'Aceleración repentina',
 }
 
 export function etiquetaTipo(tipo) {

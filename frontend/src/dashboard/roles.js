@@ -31,7 +31,11 @@ const MONITOREO = [ROLES.CONDUCTOR, ...TODOS]
 const GERENCIA = [ROLES.GERENTE, ROLES.ADMINISTRADOR]
 const SOLO_ADMIN = [ROLES.ADMINISTRADOR]
 
+const SOLO_CONDUCTOR = [ROLES.CONDUCTOR]
+
 export const PESTANAS = [
+  // Modo conductor: el celular envía su GPS y recibe las alertas en vivo.
+  { id: 'viaje', etiqueta: 'Mi viaje', icono: 'camion', roles: SOLO_CONDUCTOR, titulo: 'Mi viaje', sub: 'Tu ubicación en el mapa y las alertas de riesgo en tiempo real.' },
   { id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', roles: MONITOREO, titulo: 'Panel de seguridad de flota', sub: 'Vista general en vivo de la operación.' },
   { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Seguimiento del conductor y registro del incidente con su imagen.' },
   { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: MONITOREO, titulo: 'Mapa de incidentes', sub: 'Dónde ocurrieron los accidentes y los posibles accidentes, por nivel de riesgo.' },
@@ -55,5 +59,5 @@ export const PERMISOS_POR_ROL = [
   { rol: 'Administrador', desc: 'Acceso total: umbrales, auditoría, usuarios, flotas, reportes y todo el monitoreo. Ve todas las flotas.' },
   { rol: 'Gerente', desc: 'Monitoreo completo, ranking de riesgo, comparativo y reportes (también por correo). Si tiene flota asignada, solo ve esa flota.' },
   { rol: 'Supervisor', desc: 'Cámara, mapa, alertas e historial de incidentes, solo de su flota si tiene una asignada. No ve ranking, comparativos ni reportes.' },
-  { rol: 'Conductor', desc: 'Solo consulta Inicio, Cámara, Mapa, Alertas e Historial. No administra usuarios, umbrales ni reportes.' },
+  { rol: 'Conductor', desc: 'Mi viaje (su celular envía el GPS y recibe las alertas en vivo), y consulta Inicio, Cámara, Mapa, Alertas e Historial con sus propios datos. No administra usuarios, umbrales ni reportes.' },
 ]

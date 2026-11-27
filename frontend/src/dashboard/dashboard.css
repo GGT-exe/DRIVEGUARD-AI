@@ -271,3 +271,35 @@ tr.clickrow { cursor: pointer; }
 .login-card .lead { margin: 2px 0 14px; color: var(--muted); font-size: 13px; }
 .login-card label { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .login-card .btn { margin-top: 16px; padding: 11px 16px; font-size: 14px; }
+
+/* Modo conductor (celular): Mi viaje */
+.viaje { display: flex; flex-direction: column; }
+.viaje-estado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.viaje-estado .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.viaje-estado .kpi-val small { font-size: 12px; color: var(--muted); font-family: inherit; }
+.viaje-fallas { color: var(--danger) !important; }
+.viaje-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.viaje-btn { padding: 14px 22px; font-size: 15px; min-width: 180px; }
+.viaje-mapa { height: 55vh; min-height: 280px; }
+.viaje-fila { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.viaje-fila .mono { margin-left: auto; color: var(--muted); font-size: 12px; }
+.viaje-alerta { position: fixed; left: 12px; right: 12px; top: 12px; z-index: 2000; display: flex; flex-direction: column; gap: 4px;
+  padding: 16px 18px; border-radius: 12px; color: #fff; font-size: 15px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); cursor: pointer;
+  background: var(--warn); animation: viaje-entrar 0.2s ease-out; }
+.viaje-alerta b { font-size: 17px; text-transform: capitalize; }
+.viaje-alerta.grave { background: var(--danger); }
+.viaje-alerta.leve { background: #2f7a55; }
+@keyframes viaje-entrar { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 560px) {
+  .viaje-estado { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .viaje-estado .kpi { padding: 10px; }
+  .viaje-estado .kpi-val { font-size: 20px; }
+  .viaje-estado .kpi-title { font-size: 10px; }
+  .viaje-btn { width: 100%; }
+  .viaje-acciones .btn.secondary { width: 100%; }
+  .viaje-mapa { height: 50vh; }
+}
+.viaje-ubicacion { display: flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-size: 13.5px; }
+.viaje-ubicacion b { font-weight: 600; }
+.viaje-sensor { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; font-size: 12px; color: var(--muted); margin: -2px 2px 12px; }
+.viaje-sensor b { color: var(--text); font-weight: 600; }

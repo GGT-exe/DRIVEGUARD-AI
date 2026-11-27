@@ -1,0 +1,117 @@
+// rutasViaje.js
+// Modo conductor desde el celular: el teléfono del conductor hace de sensor.
+//   POST /viajes/iniciar           crea (o retoma) el recorrido en curso del conductor
+//   GET  /viajes/actual            recorrido en curso del conductor (o null)
+//   POST /viajes/:id/finalizar     cierra el recorrido (fecha_fin)
+// Las lecturas (velocidad, aceleración, lat, lng) se envían a POST /lecturas con el token.
+
+const express = require('express');
+const { esUuid } = require('./validaciones');
+const { normalizarRol } = require('./middlewareRol');
+const { registrarAuditoria } = require('./auditoria');
+const { responderError } = require('./manejarError');
+
+// Un recorrido abierto hace más de este tiempo se considera abandonado y no se retoma.
+const HORAS_PARA_RETOMAR = 12;
+
+function coordenadasValidas(lat, lng) {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (lat === undefined || lng === undefined || lat === null || lng === null || lat === '' || lng === '') return null;
+  if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return null;
+  return { lat: la, lng: ln };
+}
+
+// Exceso de velocidad: avisa solo cuando el conductor PASA el límite, no en cada lectura.
+const estadoVelocidad = new Map(); // recorrido_id -> { encima: boolean, en: ms }
+function cruzaLimiteVelocidad(recorridoId, velocidad, limite, ahora = Date.now()) {
+  if (typeof velocidad !== 'number' || !Number.isFinite(velocidad)) return false;
+  const encima = velocidad > limite;
+  const previo = estadoVelocidad.get(recorridoId);
+  estadoVelocidad.set(recorridoId, { encima, en: ahora });
+  if (estadoVelocidad.size > 5000) { // limpieza simple de recorridos viejos
+    for (const [id, v] of estadoVelocidad) if (ahora - v.en > 6 * 3600 * 1000) estadoVelocidad.delete(id);
+  }
+  return encima && !previo?.encima;
+}
+
+async function conductorDelToken(prisma, usuario) {
+  if (normalizarRol(usuario?.rol) !== 'conductor') return null;
+  let conductor = await prisma.conductores.findUnique({ where: { correo: usuario.correo }, select: { id: true, nombre: true } });
+  if (!conductor) {
+    // El login ya crea la ficha del conductor; esto cubre usuarios creados antes de ese cambio.
+    const u = await prisma.usuarios.findUnique({ where: { correo: usuario.correo } });
+    if (!u) return null;
+    conductor = await prisma.conductores.create({
+      data: { nombre: u.nombre, correo: u.correo, contrasena_hash: u.contrasena_hash, flota_id: u.flota_id || null },
+      select: { id: true, nombre: true },
+    });
+  }
+  return conductor;
+}
+
+function crearRutasViaje({ prisma, verificarToken }) {
+  const router = express.Router();
+
+  const soloConductor = async (req, res, next) => {
+    try {
+      const conductor = await conductorDelToken(prisma, req.usuario);
+      if (!conductor) return res.status(403).json({ error: 'Solo un usuario con rol conductor puede registrar viajes' });
+      req.conductor = conductor;
+      next();
+    } catch (error) {
+      responderError(res, error);
+    }
+  };
+
+  async function recorridoAbierto(conductorId) {
+    const desde = new Date(Date.now() - HORAS_PARA_RETOMAR * 3600 * 1000);
+    return prisma.recorridos.findFirst({
+      where: { conductor_id: conductorId, fecha_fin: null, fecha_inicio: { gte: desde } },
+      orderBy: { fecha_inicio: 'desc' },
+    });
+  }
+
+  router.post('/viajes/iniciar', verificarToken, soloConductor, async (req, res) => {
+    try {
+      const abierto = await recorridoAbierto(req.conductor.id);
+      if (abierto) return res.json({ recorrido: abierto, conductor_id: req.conductor.id, retomado: true });
+
+      const vehiculo_id = esUuid(req.body?.vehiculo_id) ? req.body.vehiculo_id : null;
+      const recorrido = await prisma.recorridos.create({
+        data: { conductor_id: req.conductor.id, vehiculo_id, fecha_inicio: new Date(), fecha_fin: null },
+      });
+      await registrarAuditoria(prisma, req.usuario.id, 'iniciar_viaje', recorrido.id);
+      res.status(201).json({ recorrido, conductor_id: req.conductor.id, retomado: false });
+    } catch (error) {
+      responderError(res, error);
+    }
+  });
+
+  router.get('/viajes/actual', verificarToken, soloConductor, async (req, res) => {
+    try {
+      res.json({ recorrido: await recorridoAbierto(req.conductor.id), conductor_id: req.conductor.id });
+    } catch (error) {
+      responderError(res, error);
+    }
+  });
+
+  router.post('/viajes/:id/finalizar', verificarToken, soloConductor, async (req, res) => {
+    try {
+      if (!esUuid(req.params.id)) return res.status(400).json({ error: 'id no es un UUID válido' });
+      const recorrido = await prisma.recorridos.findFirst({ where: { id: req.params.id, conductor_id: req.conductor.id } });
+      if (!recorrido) return res.status(404).json({ error: 'No tienes un recorrido con ese id' });
+      if (recorrido.fecha_fin) return res.json({ recorrido });
+      const cerrado = await prisma.recorridos.update({ where: { id: recorrido.id }, data: { fecha_fin: new Date() } });
+      estadoVelocidad.delete(recorrido.id);
+      await registrarAuditoria(prisma, req.usuario.id, 'finalizar_viaje', recorrido.id);
+      res.json({ recorrido: cerrado });
+    } catch (error) {
+      responderError(res, error);
+    }
+  });
+
+  return router;
+}
+
+module.exports = { crearRutasViaje, coordenadasValidas, cruzaLimiteVelocidad, conductorDelToken };

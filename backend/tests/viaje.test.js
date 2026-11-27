@@ -1,0 +1,141 @@
+// Modo conductor desde el celular: iniciar/finalizar viaje, lecturas con GPS,
+// exceso de velocidad y alerta en vivo al conductor identificado por su token.
+
+process.env.JWT_SECRET = 'secreto-de-prueba';
+process.env.PORT = '0';
+process.env.RATE_LIMIT_DISABLED = '1';
+process.env.SIMULATOR_API_KEY = 'clave-simulador-de-prueba';
+delete process.env.NODE_ENV;
+delete process.env.SMTP_HOST;
+delete process.env.CORS_ORIGIN;
+process.env.IA_PROVEEDOR = 'formula';
+process.env.REPORTE_AUTOMATICO_CRON = 'off';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { io } = require('socket.io-client');
+const { crearFakePrisma } = require('./fakePrisma');
+const { pedir, esperar } = require('./helpers');
+const { hashPassword } = require('../src/auth');
+
+const fake = crearFakePrisma();
+const ruta = require.resolve('@prisma/client');
+require.cache[ruta] = {
+  id: ruta, filename: ruta, loaded: true,
+  exports: { PrismaClient: function PrismaClient() { return fake; } },
+};
+
+const { server } = require('../src/server');
+const { cruzaLimiteVelocidad, coordenadasValidas } = require('../src/rutasViaje');
+
+let url;
+let tokenConductor;
+const OTRO_REC = 'b9999999-9999-4999-8999-999999999999';
+
+test.before(async () => {
+  if (!server.listening) await once(server, 'listening');
+  url = `http://127.0.0.1:${server.address().port}`;
+  const hash = await hashPassword('Clave123!');
+  await fake.usuarios.create({ data: { nombre: 'Sara Supervisora', correo: 'sara@test.co', rol: 'supervisor', contrasena_hash: hash, activo: true } });
+  await fake.configuraciones_umbral.create({ data: { clave: 'UMBRAL_FRENADA_BRUSCA', valor: -3 } });
+  fake.tablas.recorridos.push({ id: OTRO_REC, conductor_id: 'c0000000-0000-4000-8000-000000000000', fecha_inicio: new Date(), fecha_fin: null });
+
+  assert.equal((await pedir(url, '/registro', { metodo: 'POST', cuerpo: { nombre: 'Carla Conductora', correo: 'carla@test.co', contrasena: 'Clave123!' } })).status, 201);
+  tokenConductor = (await pedir(url, '/login', { metodo: 'POST', cuerpo: { correo: 'carla@test.co', contrasena: 'Clave123!' } })).json.token;
+});
+
+test.after(() => { server.close(); });
+
+const lecturaDe = (recorrido_id, cuerpo) => pedir(url, '/lecturas', { metodo: 'POST', token: tokenConductor, cuerpo: { recorrido_id, ...cuerpo } });
+
+test('el conductor inicia un viaje y, si ya tiene uno abierto, lo retoma', async () => {
+  const r = await pedir(url, '/viajes/iniciar', { metodo: 'POST', token: tokenConductor });
+  assert.equal(r.status, 201);
+  assert.ok(r.json.recorrido.id);
+  const otra = await pedir(url, '/viajes/iniciar', { metodo: 'POST', token: tokenConductor });
+  assert.equal(otra.json.retomado, true);
+  assert.equal(otra.json.recorrido.id, r.json.recorrido.id);
+  assert.equal((await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id, r.json.recorrido.id);
+});
+
+test('un supervisor no puede iniciar viajes y sin sesión responde 401', async () => {
+  const sara = (await pedir(url, '/login', { metodo: 'POST', cuerpo: { correo: 'sara@test.co', contrasena: 'Clave123!' } })).json.token;
+  assert.equal((await pedir(url, '/viajes/iniciar', { metodo: 'POST', token: sara })).status, 403);
+  assert.equal((await pedir(url, '/viajes/iniciar', { metodo: 'POST' })).status, 401);
+});
+
+test('lecturas del celular: guarda en su recorrido, valida coordenadas y no deja escribir en otro', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  assert.equal((await lecturaDe(rec, { velocidad: 30, aceleracion: 0, lat: 7.89, lng: -72.5 })).status, 201);
+  assert.equal((await lecturaDe(rec, { velocidad: 30, aceleracion: 0, lat: 200, lng: -72.5 })).status, 400);
+  assert.equal((await lecturaDe(OTRO_REC, { velocidad: 30, aceleracion: 0 })).status, 403);
+  assert.equal((await pedir(url, '/gps', { metodo: 'POST', token: tokenConductor, cuerpo: { recorrido_id: OTRO_REC, lat: 7.8, lng: -72.5 } })).status, 403);
+});
+
+test('la alerta de frenada llega en vivo al conductor que se registró con su token', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  const socket = io(url, { transports: ['websocket'] });
+  try {
+    await once(socket, 'connect');
+    socket.emit('registrar_conductor', tokenConductor);
+    const [registro] = await once(socket, 'registrado');
+    assert.match(registro.sala, /^conductor:/);
+
+    const llega = once(socket, 'alerta');
+    await lecturaDe(rec, { velocidad: 40, aceleracion: -6.5, lat: 7.9, lng: -72.51 });
+    const [alerta] = await llega;
+    assert.equal(alerta.tipo, 'frenada_brusca');
+    assert.equal(alerta.severidad, 'grave');
+    assert.equal(alerta.lat, 7.9);
+
+    socket.emit('registrar_conductor', 'token-falso');
+    const [rechazo] = await once(socket, 'registro_rechazado');
+    assert.ok(rechazo.error);
+  } finally {
+    socket.disconnect();
+  }
+});
+
+test('exceso de velocidad: un incidente al pasar el límite, no uno por cada lectura', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  const excesos = () => fake.tablas.incidentes.filter((i) => i.recorrido_id === rec && i.tipo === 'exceso_velocidad').length;
+  for (const v of [70, 95, 100, 98]) await lecturaDe(rec, { velocidad: v, aceleracion: 0 });
+  await esperar(30);
+  assert.equal(excesos(), 1);
+  await lecturaDe(rec, { velocidad: 60, aceleracion: 0 });
+  await lecturaDe(rec, { velocidad: 105, aceleracion: 0 });
+  assert.equal(excesos(), 2);
+  assert.equal(fake.tablas.incidentes.filter((i) => i.tipo === 'exceso_velocidad').at(-1).nivel_riesgo, 'alto');
+});
+
+test('US-03: una aceleración repentina del acelerómetro crea incidente y alerta; la conducción normal no', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  const arranques = () => fake.tablas.incidentes.filter((i) => i.recorrido_id === rec && i.tipo === 'aceleracion_repentina');
+  await lecturaDe(rec, { velocidad: 40, aceleracion: 1.2 });
+  assert.equal(arranques().length, 0);
+  await lecturaDe(rec, { velocidad: 45, aceleracion: 5 });
+  assert.equal(arranques().length, 1);
+  assert.equal(arranques()[0].nivel_riesgo, 'medio');
+});
+
+test('finalizar cierra el recorrido y el siguiente viaje es uno nuevo', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  const fin = await pedir(url, `/viajes/${rec}/finalizar`, { metodo: 'POST', token: tokenConductor });
+  assert.equal(fin.status, 200);
+  assert.ok(fin.json.recorrido.fecha_fin);
+  assert.equal((await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido, null);
+  const nuevo = await pedir(url, '/viajes/iniciar', { metodo: 'POST', token: tokenConductor });
+  assert.notEqual(nuevo.json.recorrido.id, rec);
+  assert.equal((await pedir(url, `/viajes/${OTRO_REC}/finalizar`, { metodo: 'POST', token: tokenConductor })).status, 404);
+});
+
+test('utilidades: coordenadas y cruce del límite de velocidad', () => {
+  assert.deepEqual(coordenadasValidas('7.5', '-72.1'), { lat: 7.5, lng: -72.1 });
+  assert.equal(coordenadasValidas(91, 0), null);
+  assert.equal(coordenadasValidas(undefined, 0), null);
+  assert.equal(cruzaLimiteVelocidad('x', 50, 80), false);
+  assert.equal(cruzaLimiteVelocidad('x', 90, 80), true);
+  assert.equal(cruzaLimiteVelocidad('x', 95, 80), false);
+  assert.equal(cruzaLimiteVelocidad('x', 'rápido', 80), false);
+});

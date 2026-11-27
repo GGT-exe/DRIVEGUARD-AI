@@ -72,9 +72,22 @@ function initSockets(httpServer, { prisma } = {}) {
   io = new Server(httpServer, { cors: { origin: origenesPermitidos(), methods: ["GET", "POST"] } });
 
   io.on("connection", (socket) => {
-    socket.on("registrar_conductor", (conductorId) => {
-      if (typeof conductorId !== "string" || conductorId.length > 64) return;
-      socket.join(`conductor:${conductorId}`);
+    // El conductor (celular) envía su token: el servidor busca SU ficha de conductor.
+    // Antes recibía el id directamente y cualquiera podía escuchar las alertas de otro.
+    socket.on("registrar_conductor", async (token) => {
+      try {
+        if (typeof token !== "string" || !token) throw new Error("Falta el token");
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+        if (String(payload.rol).toLowerCase() !== "conductor") throw new Error("El usuario no es conductor");
+        const conductor = prismaRef
+          ? await prismaRef.conductores.findUnique({ where: { correo: payload.correo }, select: { id: true } })
+          : null;
+        if (!conductor) throw new Error("No existe la ficha del conductor");
+        socket.join(`conductor:${conductor.id}`);
+        socket.emit("registrado", { sala: `conductor:${conductor.id}`, conductor_id: conductor.id });
+      } catch (error) {
+        socket.emit("registro_rechazado", { error: error.message });
+      }
     });
 
     // El dashboard envía su token. Sin token válido no recibe alertas de flota.

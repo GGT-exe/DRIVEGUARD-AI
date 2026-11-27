@@ -46,3 +46,20 @@ services:
         sync: false
       - key: SMTP_PASS
         sync: false
+
+  # Dashboard web publicado con https (gratis). El celular necesita https para usar el GPS.
+  # Después de crearlo, agrega su dirección a CORS_ORIGIN del backend.
+  - type: web
+    name: driveguard-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      # Dirección del backend en Render (cámbiala si tu backend tiene otra).
+      - key: VITE_API_URL
+        value: https://driveguard-backend-4uk5.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

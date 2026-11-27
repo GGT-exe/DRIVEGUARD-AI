@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNotificaciones } from '../contextoNotificaciones'
 import { RIESGO, etiquetaTipo, formatearFechaHora, riesgoDe } from '../datos'
 import { MAX_RECORRIDOS_MAPA, useDatosMapa } from '../mapaDatos'
@@ -9,6 +9,16 @@ export default function VistaMapa() {
   const mapa = useDatosMapa()
   const [recorridoId, setRecorridoId] = useState('')
   const [riesgo, setRiesgo] = useState('')
+  const [enVivo, setEnVivo] = useState(true)
+
+  // Seguimiento en vivo: los recorridos que envían los celulares aparecen sin recargar.
+  const recargar = useRef(mapa.recargar)
+  useEffect(() => { recargar.current = mapa.recargar })
+  useEffect(() => {
+    if (!enVivo) return undefined
+    const id = setInterval(() => recargar.current(), 15000)
+    return () => clearInterval(id)
+  }, [enVivo])
 
   const datos = mapa.datos || []
   const filas = datos
@@ -39,6 +49,10 @@ export default function VistaMapa() {
         <button type="button" className="btn secondary" onClick={mapa.recargar} disabled={mapa.cargando}>
           {mapa.cargando ? 'Actualizando…' : 'Actualizar'}
         </button>
+        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <input type="checkbox" checked={enVivo} onChange={(e) => setEnVivo(e.target.checked)} />
+          Actualizar solo cada 15 s
+        </label>
       </div>
 
       {mapa.error && <div className="errorbox" role="alert" style={{ margin: '0 0 12px' }}>{mapa.error}</div>}

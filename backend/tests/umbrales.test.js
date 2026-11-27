@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { crearFakePrisma } = require('./fakePrisma');
 const {
-  POR_DEFECTO, obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, validarRangoUmbral,
+  POR_DEFECTO, obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, clasificarAceleracion, validarRangoUmbral,
 } = require('../src/umbralesLectura');
 const { responderError } = require('../src/manejarError');
 
@@ -14,6 +14,14 @@ test('la frenada se clasifica con los umbrales por defecto (-3 bajo, -4.5 medio,
   assert.equal(clasificarFrenada(-5, POR_DEFECTO), 'medio');
   assert.equal(clasificarFrenada(-6, POR_DEFECTO), 'alto');
   assert.equal(clasificarFrenada(undefined, POR_DEFECTO), null);
+});
+
+test('la aceleración repentina usa los mismos umbrales en positivo (+3 bajo, +4.5 medio, +6 alto)', () => {
+  assert.equal(clasificarAceleracion(1, POR_DEFECTO), null);
+  assert.equal(clasificarAceleracion(3, POR_DEFECTO), 'bajo');
+  assert.equal(clasificarAceleracion(5, POR_DEFECTO), 'medio');
+  assert.equal(clasificarAceleracion(6.2, POR_DEFECTO), 'alto');
+  assert.equal(clasificarAceleracion(-7, POR_DEFECTO), null);
 });
 
 test('los umbrales se leen de la configuración y la caché se vacía al guardar', async () => {
