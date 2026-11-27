@@ -303,3 +303,5 @@ tr.clickrow { cursor: pointer; }
 .viaje-ubicacion b { font-weight: 600; }
 .viaje-sensor { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; font-size: 12px; color: var(--muted); margin: -2px 2px 12px; }
 .viaje-sensor b { color: var(--text); font-weight: 600; }
+.login-link { background: none; border: none; color: var(--safe); font: inherit; font-size: 13px; cursor: pointer; padding: 8px 0 0; text-align: center; text-decoration: underline; }
+.login-link:hover { filter: brightness(1.15); }

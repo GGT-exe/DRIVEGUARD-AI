@@ -237,6 +237,19 @@ model clasificaciones_ia {
   @@index([recorrido_id, fecha], map: "idx_clasificaciones_recorrido_fecha")
 }
 
+// «¿Olvidaste tu contraseña?» — códigos de recuperación (cifrados, de un solo uso, vencen a los 15 min).
+model recuperaciones_contrasena {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuario_id  String    @db.Uuid
+  codigo_hash String    @db.VarChar(64)
+  expira      DateTime  @db.Timestamp(6)
+  usado       Boolean   @default(false)
+  intentos    Int       @default(0)
+  fecha       DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([usuario_id, usado], map: "idx_recuperaciones_usuario")
+}
+
 // US-35 — Sistemas externos que consultan la API con su propia clave (solo ven su flota).
 model clientes_api {
   id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

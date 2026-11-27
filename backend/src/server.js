@@ -29,6 +29,8 @@ const { crearRutasAuditoria } = require('./rutasAuditoria');          // Histori
 const { crearRutasUsuarios } = require('./rutasUsuarios');            // US-19
 const { crearRutasViaje, coordenadasValidas, cruzaLimiteVelocidad } = require('./rutasViaje'); // modo conductor (celular)
 const { normalizarRol } = require('./middlewareRol');
+const { opcionesOrigen } = require('./origenes');                                // CORS
+const { crearRutasRecuperacion } = require('./rutasRecuperacion');             // recuperar contraseña
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -44,6 +46,14 @@ function flotaDelUsuario(usuario) {
   const rol = String(usuario?.rol || '').toLowerCase();
   if (rol === 'admin' || rol === 'administrador') return null;
   return usuario?.flota_id || null;
+}
+
+// Busca la cuenta por correo tal como se escribió y, si no, en minúsculas.
+async function buscarUsuarioPorCorreo(correo) {
+  const texto = String(correo || '').trim();
+  if (!texto) return null;
+  return (await prisma.usuarios.findUnique({ where: { correo: texto } }))
+    || (texto !== texto.toLowerCase() ? prisma.usuarios.findUnique({ where: { correo: texto.toLowerCase() } }) : null);
 }
 
 async function obtenerConductorUsuario(prisma, usuario) {
@@ -66,9 +76,8 @@ app.use(helmet());
 // CORS: en producción define CORS_ORIGIN con el/los dominios del dashboard,
 // separados por coma (ej. https://driveguard.onrender.com,http://localhost:5173).
 // Sin CORS_ORIGIN se permite cualquier origen (útil en desarrollo).
-const ORIGENES_PERMITIDOS = (process.env.CORS_ORIGIN || '')
-  .split(',').map((o) => o.trim()).filter(Boolean);
-app.use(cors(ORIGENES_PERMITIDOS.length ? { origin: ORIGENES_PERMITIDOS } : {}));
+// Además se permiten siempre los dashboards del proyecto en Render (ver src/origenes.js).
+app.use(cors({ origin: opcionesOrigen }));
 app.use(express.json({ limit: '10mb' }));
 
 // Límite general por IP. Se desactiva con RATE_LIMIT_DISABLED=1 (lo usan las pruebas).
@@ -137,17 +146,32 @@ const requireRol = verificarRol;
 // administran fuera de este endpoint.
 app.post('/registro', limiteAutenticacion, async (req, res) => {
   try {
-    const { nombre, correo, contrasena } = req.body;
+    const nombre = String(req.body?.nombre || '').trim();
+    const correo = String(req.body?.correo || '').trim().toLowerCase();
+    const contrasena = String(req.body?.contrasena || '');
     if (!nombre || !correo || !contrasena) {
       return res.status(400).json({ error: 'nombre, correo y contrasena son obligatorios' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      return res.status(400).json({ error: 'El correo no es válido' });
+    }
+    if (contrasena.length < 8) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
+    }
+    // Antes un correo repetido terminaba en "Error interno del servidor".
+    if (await buscarUsuarioPorCorreo(correo)) {
+      return res.status(409).json({ error: 'Ya existe una cuenta con ese correo. Inicia sesión o usa «¿Olvidaste tu contraseña?».' });
     }
     const hash = await hashPassword(contrasena);
     const usuario = await prisma.usuarios.create({
       // El registro público nunca puede crear roles privilegiados.
       data: { nombre, correo, contrasena_hash: hash, rol: 'conductor', activo: true },
     });
-    await prisma.conductores.create({
-      data: { nombre, correo, contrasena_hash: hash },
+    // La ficha de conductor puede existir de antes (datos de prueba o del simulador).
+    await prisma.conductores.upsert({
+      where: { correo },
+      update: { nombre, contrasena_hash: hash },
+      create: { nombre, correo, contrasena_hash: hash },
     });
     // Historia 23 — el registro es público, así que se guarda el nuevo usuario como actor.
     await registrarAuditoria(prisma, usuario.id, 'registro_usuario', `${usuario.correo} (${usuario.rol})`);
@@ -159,13 +183,15 @@ app.post('/registro', limiteAutenticacion, async (req, res) => {
 
 app.post('/login', limiteAutenticacion, async (req, res) => {
   try {
-    const { correo, contrasena } = req.body;
+    const correo = String(req.body?.correo || '').trim();
+    const contrasena = String(req.body?.contrasena || '');
 
     if (!correo || !contrasena) {
       return res.status(400).json({ error: 'correo y contrasena son obligatorios' });
     }
 
-    const usuario = await prisma.usuarios.findUnique({ where: { correo } });
+    // Acepta el correo con o sin mayúsculas (las cuentas nuevas se guardan en minúsculas).
+    const usuario = await buscarUsuarioPorCorreo(correo);
 
     // Mismo mensaje de error tanto si el correo no existe como si la
     // contraseña está mal — así no le damos pistas a quien intenta adivinar.
@@ -205,6 +231,9 @@ app.post('/login', limiteAutenticacion, async (req, res) => {
     responderError(res, error);
   }
 });
+
+// «¿Olvidaste tu contraseña?» — código por correo y restablecimiento
+app.use(crearRutasRecuperacion({ prisma, obtenerTransporte: transportePorDefecto, buscarUsuarioPorCorreo, limite: limiteAutenticacion }));
 
 // Historia 21 — centro de notificaciones (listar, marcar como leída)
 app.use(crearRutasNotificaciones({ prisma, verificarToken }));
@@ -1240,7 +1269,23 @@ process.on('uncaughtException', (error) => {
 const PORT = process.env.PORT || 4000;
 server.listen(PORT, () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
+  avisarSiBaseInterna();
 });
+
+// En el computador, la URL INTERNA de Render (host dpg-…-a, sin dominio) no conecta:
+// avisa qué cambiar en lugar de fallar en cada petición sin explicación.
+function avisarSiBaseInterna() {
+  try {
+    const host = new URL(process.env.DATABASE_URL || '').hostname;
+    if (/^dpg-[a-z0-9]+-a$/.test(host) && !process.env.RENDER) {
+      console.warn('\n⚠️  DATABASE_URL es la URL INTERNA de Render y solo funciona dentro de Render.');
+      console.warn('   En tu computador usa la "External Database URL": Render → driveguard-db → Connect → External.');
+      console.warn('   Termina en algo como .oregon-postgres.render.com\n');
+    }
+  } catch {
+    // DATABASE_URL vacía o con otro formato: Prisma ya da su propio error.
+  }
+}
 
 // Se exporta para poder probar el servidor completo (npm test).
 module.exports = { app, server };

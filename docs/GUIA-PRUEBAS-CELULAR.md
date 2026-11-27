@@ -115,9 +115,18 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 
 ## 5. Ejecutarlo en el computador (opcional)
 
-1. `backend/.env` → `DATABASE_URL` debe ser la **External Database URL** de Render (Render → driveguard-db → Connect → External). La interna (`dpg-…-a` sin dominio) solo funciona dentro de Render.
-2. Backend: `cd backend` → `npm install` → `node src/server.js` (puerto 4000).
-3. Frontend: crea `frontend/.env.local` con `VITE_API_URL=http://localhost:4000` → `cd frontend` → `npm install` → `npm run dev` → `http://localhost:5173`.
+0. **Usa una sola copia del proyecto y que esté al día.** Si abres en VS Code otra carpeta (por ejemplo `C:\proyecto\DRIVEGUARD-AI`), actualízala antes con `git pull` en la rama `feature/HU01-preparacion-entorno`.
+1. `backend/.env` → `DATABASE_URL` debe ser la **External Database URL** de Render (Render → driveguard-db → Connect → External). La interna (`dpg-…-a` sin dominio) solo funciona dentro de Render; si la dejas, el backend lo avisa al arrancar.
+2. Backend: `cd backend` → `npm install` → `npm start` (prepara la base y arranca en el puerto 4000). Para desarrollar: `npm run dev` (se reinicia solo al guardar).
+3. Frontend con el backend **local**: `cd frontend` → `npm install` → `npm run dev:local` → `http://localhost:5173`.
+   Frontend con el backend **de Render**: `npm run dev`.
 4. En el computador, «Mi viaje» funciona en `localhost` con la ubicación aproximada del PC; para GPS real usa el celular con la dirección https.
+
+## 6. Recuperar una contraseña olvidada
+
+- En el login: **¿Olvidaste tu contraseña?** → correo → llega un código de 6 dígitos (vence en 15 minutos) → código + contraseña nueva.
+- Para que el correo salga en la versión publicada, en Render → driveguard-backend → Environment deben estar `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` (y opcional `SMTP_PORT`, `SMTP_FROM`). Con Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, y en `SMTP_PASS` una **contraseña de aplicación** de Google (no la contraseña normal).
+- Sin correo configurado: el administrador entra a **Usuarios → Nueva contraseña** y se la asigna a la persona.
+- En el computador, sin correo configurado, la pantalla muestra el código directamente para poder probar.
 
 > Los simuladores (`simulator/`) usan un recorrido y un conductor fijos de la base anterior. Para la prueba de mañana no se necesitan: el celular reemplaza al simulador.

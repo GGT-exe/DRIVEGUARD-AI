@@ -57,10 +57,8 @@ function salaParaUsuario(payload) {
   return `flota:${payload.flota_id}`;
 }
 
-function origenesPermitidos() {
-  const lista = (process.env.CORS_ORIGIN || "").split(",").map((o) => o.trim()).filter(Boolean);
-  return lista.length ? lista : "*";
-}
+// Mismas reglas que la API (src/origenes.js).
+const { opcionesOrigen } = require("./origenes");
 
 /**
  * Inicializa Socket.io sobre el servidor HTTP de Express. Llamar una sola vez.
@@ -69,7 +67,7 @@ function origenesPermitidos() {
  */
 function initSockets(httpServer, { prisma } = {}) {
   prismaRef = prisma || null;
-  io = new Server(httpServer, { cors: { origin: origenesPermitidos(), methods: ["GET", "POST"] } });
+  io = new Server(httpServer, { cors: { origin: opcionesOrigen, methods: ["GET", "POST"] } });
 
   io.on("connection", (socket) => {
     // El conductor (celular) envía su token: el servidor busca SU ficha de conductor.

@@ -74,7 +74,9 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | Método y ruta | Rol | Descripción |
 |---|---|---|
 | `POST /login` `{correo, contrasena}` | público | Devuelve `{token, usuario}` |
-| `POST /registro` `{nombre, correo, contrasena}` | público | Crea un usuario con rol `conductor`; el rol enviado por el cliente se ignora |
+| `POST /registro` `{nombre, correo, contrasena}` | público | Crea un usuario con rol `conductor`; el rol enviado por el cliente se ignora. Contraseña de 8+ caracteres; correo repetido → 409 |
+| `POST /recuperar/solicitar` `{correo}` | público | Envía por correo un código de 6 dígitos (vence en 15 min). Misma respuesta exista o no la cuenta |
+| `POST /recuperar/restablecer` `{correo, codigo, nueva_contrasena}` | público | Cambia la contraseña con el código (un solo uso, 5 intentos) |
 | `GET /configuracion` | sesión | Lista `[{clave, valor}]` |
 | `PUT /configuracion/:clave` `{valor}` | administrador | Cambia un umbral (auditado) |
 | `GET /conductores`, `GET /vehiculos/tipos` | sesión | Catálogos |
@@ -93,7 +95,7 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | `GET /auditoria?usuario_id&accion&desde&hasta&pagina&limite` | administrador | Historial (límite máx. 200) |
 | `GET /usuarios` | administrador | Lista de usuarios (también para filtros) |
 | `POST /usuarios` `{nombre, correo, contrasena, rol, flota_id?}` | administrador | Crea un usuario con el rol elegido (conductor, supervisor, gerente o administrador); contraseña de 8+ caracteres (US-19) |
-| `PUT /usuarios/:id` `{nombre?, rol?, activo?, flota_id?}` | administrador | Cambia el rol o desactiva; un usuario inactivo no puede iniciar sesión. El administrador no puede desactivarse a sí mismo (US-19) |
+| `PUT /usuarios/:id` `{nombre?, rol?, activo?, contrasena?, flota_id?}` | administrador | Cambia el rol, asigna una contraseña nueva o desactiva; un usuario inactivo no puede iniciar sesión. El administrador no puede desactivarse a sí mismo (US-19) |
 | `GET /ranking/conductores?periodo=semana\|mes` | gerente, administrador | Ranking de riesgo y tendencia (US-30) |
 | `GET /reportes/flota?formato=pdf\|excel`, `GET/PUT /reportes/suscripcion`, `GET /reportes/envios`, `POST /reportes/enviar-ahora` | gerente, administrador | Reporte automático por correo (US-31) |
 | `GET /ia/recorridos-recientes`, `GET /ia/estado` | sesión / administrador | Clasificación de riesgo por IA (US-38) |

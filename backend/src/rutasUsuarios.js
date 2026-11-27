@@ -81,11 +81,18 @@ function crearRutasUsuarios({ prisma, verificarToken, verificarRol }) {
         if (req.body.activo !== actual.activo) cambios.push([req.body.activo ? 'activar_usuario' : 'desactivar_usuario', actual.correo]);
         data.activo = req.body.activo;
       }
+      if (req.body?.contrasena !== undefined) {
+        // El administrador asigna una contraseña nueva (sirve cuando alguien la olvida y no hay correo configurado).
+        const nueva = String(req.body.contrasena);
+        if (nueva.length < LARGO_MINIMO_CONTRASENA) return res.status(400).json({ error: `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENA} caracteres` });
+        data.contrasena_hash = await hashPassword(nueva);
+        cambios.push(['restablecer_contrasena_admin', actual.correo]);
+      }
       if (req.body?.flota_id !== undefined) {
         if (!(await flotaValida(prisma, req.body.flota_id))) return res.status(400).json({ error: 'flota_id no existe' });
         data.flota_id = req.body.flota_id;
       }
-      if (!Object.keys(data).length) return res.status(400).json({ error: 'No hay cambios: envía nombre, rol, activo o flota_id' });
+      if (!Object.keys(data).length) return res.status(400).json({ error: 'No hay cambios: envía nombre, rol, activo, contrasena o flota_id' });
 
       // Evita que el sistema quede sin administrador por un error propio.
       const esElMismo = id === req.usuario.id;
@@ -94,6 +101,9 @@ function crearRutasUsuarios({ prisma, verificarToken, verificarRol }) {
       }
 
       const usuario = await prisma.usuarios.update({ where: { id }, data });
+      if (data.contrasena_hash && await prisma.conductores.findUnique({ where: { correo: actual.correo } })) {
+        await prisma.conductores.update({ where: { correo: actual.correo }, data: { contrasena_hash: data.contrasena_hash } });
+      }
       for (const [accion, detalle] of cambios) await registrarAuditoria(prisma, req.usuario.id, accion, detalle);
       if (!cambios.length) await registrarAuditoria(prisma, req.usuario.id, 'editar_usuario', actual.correo);
       res.json({ ...publico(usuario), aviso: data.rol || data.flota_id !== undefined ? 'El usuario debe volver a iniciar sesión para ver el cambio.' : undefined });

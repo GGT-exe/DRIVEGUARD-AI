@@ -98,7 +98,7 @@ export default function VistaUsuarios() {
                       </select>
                     </td>
                     <td><span className={`badge ${u.activo ? 'ok' : 'neutral'}`}>{u.activo ? 'Activo' : 'Inactivo'}</span></td>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       {!esYo && (
                         <button
                           type="button"
@@ -108,7 +108,20 @@ export default function VistaUsuarios() {
                         >
                           {u.activo ? 'Desactivar' : 'Activar'}
                         </button>
-                      )}
+                      )}{' '}
+                      <button
+                        type="button"
+                        className="btn small secondary"
+                        disabled={ocupado}
+                        onClick={() => {
+                          const nueva = window.prompt(`Contraseña nueva para ${u.correo} (mínimo 8 caracteres). Entrégasela a la persona y pídele que la cambie con «¿Olvidaste tu contraseña?».`)
+                          if (nueva === null) return
+                          if (nueva.length < 8) { setError('La contraseña debe tener al menos 8 caracteres.'); return }
+                          actualizar(u, { contrasena: nueva }, `Contraseña de ${u.correo} actualizada.`)
+                        }}
+                      >
+                        Nueva contraseña
+                      </button>
                     </td>
                   </tr>
                 )
