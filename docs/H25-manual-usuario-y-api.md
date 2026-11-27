@@ -15,7 +15,7 @@ El menú de la izquierda muestra solo lo que tu rol puede usar. Si escribes en l
 |---|---|---|---|---|
 | Inicio (resumen en vivo y clasificación por IA) | Sí (sus datos) | Sí | Sí | Sí |
 | Cámara (monitoreo y registro de incidentes) | Sí | Sí | Sí | Sí |
-| Mapa de incidentes | Sí (sus datos) | Sí | Sí | Sí |
+| Mapa de incidentes de la flota | No (ve su ruta en Mi viaje) | Sí | Sí | Sí |
 | Alertas y notificaciones | Sí (sus datos) | Sí | Sí | Sí |
 | Historial de incidentes | Sí (sus datos) | Sí | Sí | Sí |
 | Ranking y tendencias de riesgo | No | No | Sí | Sí |

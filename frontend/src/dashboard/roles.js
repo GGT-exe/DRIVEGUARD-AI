@@ -38,7 +38,8 @@ export const PESTANAS = [
   { id: 'viaje', etiqueta: 'Mi viaje', icono: 'camion', roles: SOLO_CONDUCTOR, titulo: 'Mi viaje', sub: 'Tu ubicación en el mapa y las alertas de riesgo en tiempo real.' },
   { id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', roles: MONITOREO, titulo: 'Panel de seguridad de flota', sub: 'Vista general en vivo de la operación.' },
   { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Seguimiento del conductor y registro del incidente con su imagen.' },
-  { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: MONITOREO, titulo: 'Mapa de incidentes', sub: 'Dónde ocurrieron los accidentes y los posibles accidentes, por nivel de riesgo.' },
+  // El mapa de incidentes de la flota es para quien supervisa; el conductor ve su ruta en «Mi viaje».
+  { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: TODOS, titulo: 'Mapa de incidentes', sub: 'Dónde ocurrieron los accidentes y los posibles accidentes, por nivel de riesgo.' },
   { id: 'alertas', etiqueta: 'Alertas', icono: 'alerta', roles: MONITOREO, titulo: 'Alertas y notificaciones', sub: 'Alertas en vivo de la flota y notificaciones de eventos críticos.' },
   { id: 'historial', etiqueta: 'Historial', icono: 'historial', roles: MONITOREO, titulo: 'Historial de incidentes', sub: 'Filtra por conductor, tipo de vehículo y fechas.' },
   { id: 'ranking', etiqueta: 'Ranking', icono: 'tendencia', roles: GERENCIA, titulo: 'Ranking y tendencias de riesgo', sub: 'Qué conductores tienen más riesgo y cómo cambian semana a semana.' },
@@ -59,5 +60,5 @@ export const PERMISOS_POR_ROL = [
   { rol: 'Administrador', desc: 'Acceso total: umbrales, auditoría, usuarios, flotas, reportes y todo el monitoreo. Ve todas las flotas.' },
   { rol: 'Gerente', desc: 'Monitoreo completo, ranking de riesgo, comparativo y reportes (también por correo). Si tiene flota asignada, solo ve esa flota.' },
   { rol: 'Supervisor', desc: 'Cámara, mapa, alertas e historial de incidentes, solo de su flota si tiene una asignada. No ve ranking, comparativos ni reportes.' },
-  { rol: 'Conductor', desc: 'Mi viaje (su celular envía el GPS y recibe las alertas en vivo), y consulta Inicio, Cámara, Mapa, Alertas e Historial con sus propios datos. No administra usuarios, umbrales ni reportes.' },
+  { rol: 'Conductor', desc: 'Se registra solo desde el login. Mi viaje (su celular envía el GPS y recibe las alertas en vivo), y consulta Inicio, Cámara, Alertas e Historial con sus propios datos. No ve el Mapa de incidentes de la flota ni administra usuarios, umbrales o reportes.' },
 ]
