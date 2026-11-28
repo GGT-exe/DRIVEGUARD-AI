@@ -29,7 +29,7 @@ IA (Gemini, con modelo local v2 de respaldo) → dashboard React (Vite). Monitor
 | 8 | — | Se replanificó: US-34 pasó al Sprint 9 y US-35 a US-37 al Sprint 10 |
 | 9 | US-34, US-38 | Varias flotas sin mezclar alertas, clasificación de riesgo con IA vía API (Gemini) |
 | 10 | US-35 a US-37 | API para sistemas externos con webhooks, capacitación y entrega, resultados y plan de soporte |
-| 10 (ampliación) | US-40 y pendientes de US-19, US-22, US-26 a US-29 | Como sobró tiempo en el Sprint 10, se agregaron tareas: rama del equipo como predeterminada, respaldos con prueba de restauración, reparación de la gestión de usuarios y correcciones finales (H26) |
+| 10 (ampliación) | US-02/03 con el celular, US-40 a US-43 y pendientes de US-19, US-22, US-26 a US-29 | Como sobró tiempo en el Sprint 10, se agregaron tareas: GPS y acelerómetro del celular en «Mi viaje», «Mis viajes», Asistente IA, recuperación de contraseña, rama del equipo como predeterminada, respaldos con prueba de restauración, reparación de la gestión de usuarios y correcciones finales (H26) |
 
 ## 3. Resultados medidos
 
@@ -49,6 +49,7 @@ Ver el detalle y las fuentes en `US-37-resultados-finales.md`. Lo principal:
 | Rol conductor y registro público (US-39) | Los conductores necesitaban ver su propio desempeño | Agregada como historia completada del Sprint 6 |
 | Sprint 8 replanificado | La carga de US-34 y la IA no cabían en un solo sprint | Sprint 9 y Sprint 10 |
 | US-40 (rama del equipo como predeterminada) | El equipo trabaja solo en `feature/HU01-preparacion-entorno` y GitHub no ejecutaba los respaldos programados mientras la predeterminada fuera `main`. Se decidió no migrar a main/develop y ajustar la Definición de Hecho n.º 1 | Ampliación del Sprint 10 |
+| US-41 Asistente IA, US-42 Mis viajes y US-43 Recuperación de contraseña | Pedidos durante las pruebas con el celular: preguntarle a la IA sobre la flota, que el conductor revise sus viajes y recuperar la cuenta sin ayuda | Agregadas como historias completadas de la ampliación del Sprint 10 |
 | Ampliación del Sprint 10 en lugar de un sprint nuevo | Las historias del Sprint 10 se terminaron antes de tiempo y el equipo, con la Product Owner, agregó al mismo sprint los pendientes del Sprint 6 y las correcciones encontradas en la revisión | Documento «Ampliación del Sprint 10» |
 
 ## 5. Lecciones aprendidas

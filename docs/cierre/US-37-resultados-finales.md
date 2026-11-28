@@ -7,8 +7,8 @@ medido en producción aparece como **pendiente**, con el comando exacto para med
 
 | Indicador | Valor | Fuente |
 |---|---|---|
-| Historias de usuario en el backlog | 40 (37 planificadas + US-38, US-39 y US-40) | Product Backlog actualizado (`docs/backlog/`) |
-| Puntos de historia | 162 | ídem |
+| Historias de usuario en el backlog | 43 (37 planificadas + US-38 a US-43) | Product Backlog actualizado (`docs/backlog/`) |
+| Puntos de historia | 173 | ídem |
 | Épicas | 8 | ídem |
 | Sprints | 10 (el Sprint 8 se replanificó en los Sprints 9 y 10; el Sprint 10 tuvo una ampliación con los pendientes) | Sprint backlogs en Drive |
 
