@@ -38,6 +38,8 @@ export const PESTANAS = [
   { id: 'viaje', etiqueta: 'Mi viaje', icono: 'camion', roles: SOLO_CONDUCTOR, titulo: 'Mi viaje', sub: 'Tu ubicación en el mapa y las alertas de riesgo en tiempo real.' },
   { id: 'misviajes', etiqueta: 'Mis viajes', icono: 'mapa', roles: SOLO_CONDUCTOR, titulo: 'Mis viajes', sub: 'Tus viajes guardados: la ruta, dónde ocurrió cada evento y tu nivel de seguridad.' },
   { id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', roles: MONITOREO, titulo: 'Panel de seguridad de flota', sub: 'Vista general en vivo de la operación.' },
+  // Asistente IA: cada rol ve sus datos (conductor: sus viajes; supervisor/gerente: su flota; admin: todas).
+  { id: 'asistente', etiqueta: 'Asistente IA', icono: 'ia', roles: MONITOREO, titulo: 'Asistente IA', sub: 'Resumen de la flota y preguntas a la inteligencia artificial sobre los datos.' },
   { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Seguimiento del conductor y registro del incidente con su imagen.' },
   // El mapa de incidentes de la flota es para quien supervisa; el conductor ve su ruta en «Mi viaje».
   { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: TODOS, titulo: 'Mapa de incidentes', sub: 'Dónde ocurrieron los accidentes y los posibles accidentes, por nivel de riesgo.' },

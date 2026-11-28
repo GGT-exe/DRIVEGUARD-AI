@@ -57,6 +57,9 @@ Abre el dashboard **con https** en el celular y entra como conductor: al permiti
 
 Durante el viaje, cada frenada brusca, aceleración repentina o exceso de velocidad queda **marcado en el mapa** en el punto donde ocurrió (verde leve, naranja moderado, rojo grave). Si cambias de aplicación o el celular recarga la página, al volver el viaje **se retoma solo** con la ruta y las marcas guardadas; el tramo en que la pantalla estuvo fuera no queda registrado (limitación de los navegadores). El GPS se filtra: las lecturas con más de 50 m de error no se usan y la ruta se suaviza.
 
+### Asistente IA (todos los roles)
+A la izquierda, el **resumen de los últimos 30 días**: recorridos, eventos, nivel de seguridad promedio, tendencia de esta semana frente a la anterior, eventos por tipo, conductores con más riesgo y la hora con más eventos. A la derecha, un **chat** para preguntarle a la IA en lenguaje normal («¿Quién es el conductor con más riesgo?», «¿Esta semana vamos mejor o peor?», «¿Qué recomiendas?»), con preguntas sugeridas. El administrador ve todas las flotas; supervisor y gerente, su flota; el conductor, solo sus viajes. Responde Gemini cuando está configurado (`GEMINI_API_KEY` en Render) y, si no, el asistente responde con los mismos datos («Calculado con los datos de la flota»). A Gemini solo se le envía el resumen (nombres y conteos), nunca correos, contraseñas ni ubicaciones.
+
 ### Mis viajes (conductor)
 Lista de tus viajes con fecha, duración y cantidad de eventos. Al tocar uno ves la ruta completa en el mapa con cada evento marcado, la distancia recorrida y el nivel de seguridad del viaje.
 
@@ -104,6 +107,8 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | `GET /ranking/conductores?periodo=semana\|mes` | gerente, administrador | Ranking de riesgo y tendencia (US-30) |
 | `GET /reportes/flota?formato=pdf\|excel`, `GET/PUT /reportes/suscripcion`, `GET /reportes/envios`, `POST /reportes/enviar-ahora` | gerente, administrador | Reporte automático por correo (US-31) |
 | `GET /ia/recorridos-recientes`, `GET /ia/estado` | sesión / administrador | Clasificación de riesgo por IA (US-38) |
+| `GET /ia/resumen-flota` | sesión | Resumen de los últimos 30 días según el rol (conductor: sus viajes; flota del usuario; administrador: todas) |
+| `POST /ia/preguntar` `{pregunta}` | sesión | Respuesta del asistente (Gemini, o con los datos si Gemini no está disponible). Máx. 500 caracteres |
 | `GET /flotas`, `POST /flotas`, `GET /flotas/miembros`, `PUT /flotas/asignar` | sesión / administrador | Varias flotas (US-34) |
 | `POST /integraciones/clientes`, `GET /integraciones/clientes`, `POST /integraciones/clientes/:id/rotar-clave`, `PUT /integraciones/clientes/:id/desactivar`, `GET /integraciones/webhooks` | administrador | Sistemas externos y sus claves (US-35) |
 | `POST /viajes/iniciar`, `GET /viajes/actual`, `POST /viajes/:id/finalizar` | conductor | Viaje desde el celular: crea o retoma el recorrido en curso y lo cierra |

@@ -23,6 +23,7 @@ import VistaReportes from './vistas/VistaReportes'
 import VistaUsuarios from './vistas/VistaUsuarios'
 import VistaViaje from './vistas/VistaViaje'
 import VistaMisViajes from './vistas/VistaMisViajes'
+import VistaAsistente from './vistas/VistaAsistente'
 
 function pestanaInicial(permitidas) {
   const deHash = window.location.hash.replace('#', '')
@@ -73,6 +74,7 @@ function Contenido({ usuario }) {
   const vista = {
     viaje: <VistaViaje />,
     misviajes: <VistaMisViajes />,
+    asistente: <VistaAsistente usuario={usuario} />,
     inicio: <VistaInicio rango={rango} onIrA={ir} />,
     camara: <VistaCamara />,
     mapa: <VistaMapa />,

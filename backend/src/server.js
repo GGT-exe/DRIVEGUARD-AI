@@ -31,6 +31,7 @@ const { crearRutasViaje, coordenadasValidas, cruzaLimiteVelocidad } = require('.
 const { normalizarRol } = require('./middlewareRol');
 const { opcionesOrigen } = require('./origenes');                                // CORS
 const { crearRutasRecuperacion } = require('./rutasRecuperacion');             // recuperar contraseña
+const { crearRutasAsistente } = require('./asistenteIa');                       // Asistente IA
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -246,6 +247,9 @@ app.use(crearRutasUsuarios({ prisma, verificarToken, verificarRol }));
 
 // Modo conductor: el celular inicia y finaliza su recorrido y envía GPS + velocidad a /lecturas
 app.use(crearRutasViaje({ prisma, verificarToken }));
+
+// Asistente IA: resumen de la flota y preguntas en lenguaje natural (Gemini o respuesta con los datos)
+app.use(crearRutasAsistente({ prisma, verificarToken }));
 
 // US-30 — ranking y tendencias de riesgo por conductor (gerente / administrador)
 app.use(crearRutasRanking({ prisma, verificarToken, verificarRol }));

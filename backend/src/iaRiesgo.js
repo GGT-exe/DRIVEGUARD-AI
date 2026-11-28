@@ -304,4 +304,6 @@ module.exports = {
   proveedorConfigurado,
   limpiarCacheIa,
   estadoIa,
+  hayCupoGemini,
+  URL_GEMINI,
 };

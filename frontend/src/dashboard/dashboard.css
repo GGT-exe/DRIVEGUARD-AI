@@ -312,3 +312,27 @@ tr.clickrow { cursor: pointer; }
 .misviajes-item span { color: var(--muted); font-size: 12px; }
 .misviajes-item.activo { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--safe); }
 @media (max-width: 860px) { .misviajes { grid-template-columns: 1fr; } .misviajes-lista { max-height: 240px; } }
+/* Asistente IA */
+.asistente { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.2fr); gap: 16px; align-items: start; }
+.asistente-bloque { margin-bottom: 12px; }
+.asistente-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.asistente-fila:last-child { border-bottom: none; }
+.asistente-barra { display: grid; grid-template-columns: 150px 1fr 32px; align-items: center; gap: 10px; padding: 8px 14px; font-size: 12.5px; }
+.asistente-barra div { background: var(--panel-2); border-radius: 99px; height: 8px; overflow: hidden; }
+.asistente-barra i { display: block; height: 100%; background: var(--warn); border-radius: 99px; }
+.asistente-barra b { text-align: right; }
+.asistente-chat { display: flex; flex-direction: column; min-height: 520px; position: sticky; top: 12px; }
+.asistente-mensajes { flex: 1; overflow-y: auto; max-height: 52vh; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.asistente-bienvenida { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 10px; }
+.asistente-msg { display: flex; flex-direction: column; gap: 4px; max-width: 88%; }
+.asistente-msg.usuario { align-self: flex-end; align-items: flex-end; }
+.asistente-msg.ia { align-self: flex-start; }
+.asistente-msg small { color: var(--muted-2); font-size: 10.5px; }
+.asistente-burbuja { padding: 10px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; }
+.asistente-msg.usuario .asistente-burbuja { background: var(--safe); color: #0e1015; border-bottom-right-radius: 4px; }
+.asistente-msg.ia .asistente-burbuja { background: var(--panel-2); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.asistente-pensando { color: var(--muted); font-style: italic; }
+.asistente-sugerencias { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.asistente-entrada { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.asistente-entrada .input { flex: 1; }
+@media (max-width: 1000px) { .asistente { grid-template-columns: 1fr; } .asistente-chat { position: static; min-height: 0; } .asistente-barra { grid-template-columns: 120px 1fr 28px; } }
