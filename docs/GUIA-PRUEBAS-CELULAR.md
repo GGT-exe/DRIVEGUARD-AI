@@ -25,6 +25,12 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 - **Supervisor / administrador en el computador:** la pestaña **Mapa** se actualiza sola cada 15 s y muestra el
   recorrido que está enviando el celular; las alertas llegan a **Alertas** y a la campana.
 - **Botón «Probar alerta»:** simula una frenada brusca para probar sin conducir de forma peligrosa.
+- **Eventos marcados en el mapa:** cada frenada brusca, aceleración repentina o exceso de velocidad queda como un punto de color en el lugar donde ocurrió (verde leve, naranja moderado, rojo grave).
+- **El viaje no se pierde:** si se cambia de pestaña o el celular recarga la página, al volver el viaje se retoma solo con la ruta y las marcas guardadas. El tramo en que la pantalla estuvo fuera no se registra (ningún navegador lo permite).
+- **GPS filtrado:** se descartan las lecturas con más de 50 m de error y los saltos imposibles (más de 200 km/h), la ruta se suaviza con un filtro de Kalman y se ignora el «temblor» con el vehículo quieto.
+- **Una frenada, una alerta:** entre dos eventos se esperan 10 segundos (en la prueba real del 27/11 una frenada larga contó dos veces).
+- **Mis viajes (conductor):** sus viajes con la ruta, los eventos, la distancia, la duración y el nivel de seguridad.
+- **Roles:** el conductor no ve el Mapa de incidentes de la flota; quien se registra desde el login queda como conductor y los demás roles los crea un administrador.
 
 > ⚠️ Los celulares **solo permiten usar el GPS en páginas https://**. Por eso la prueba se hace con el dashboard
 > publicado en Render, no con `localhost` ni con la IP del computador.
@@ -82,12 +88,13 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: aparece en rojo «Frenada brusca» y el teléfono vibra.
 8. Con el límite en 10 km/h (paso 1.5) debe aparecer «Exceso de velocidad» al pasar de 10 km/h.
 9. Pulsa **Finalizar viaje** al terminar.
+10. **Revisa el viaje en «Mis viajes»:** la ruta completa, cada evento marcado, la distancia, la duración y el nivel de seguridad.
 
 **Sobre la ruta en el mapa:** con el GPS real, la línea verde sigue las calles por donde de verdad pasa el vehículo, porque cada punto es una posición medida cada segundo. Puede verse corrida unos metros (la precisión del GPS es de 5 a 30 m, peor entre edificios altos o bajo techo) y en una curva cerrada se ve como tramos rectos cortos. En las pruebas con datos simulados la línea cruzaba casas porque los puntos se inventaban en línea recta; eso no pasa con el GPS del teléfono.
 
 > Nunca hagas maniobras bruscas para probar: usa el botón **Probar alerta** o una frenada firme a baja velocidad en una vía sin tráfico, siempre con otra persona al volante.
 
-**Importante:** deja la pantalla de Mi viaje abierta. Si bloqueas el teléfono o cambias de aplicación, el navegador deja de enviar la ubicación (es una limitación de los navegadores).
+**Importante:** deja la pantalla de Mi viaje abierta. Si bloqueas el teléfono o cambias de aplicación, el navegador deja de enviar la ubicación (es una limitación de los navegadores). El viaje no se pierde: al volver, o si el celular recarga la página, se retoma solo con la ruta y las marcas guardadas; solo falta el tramo en que la pantalla estuvo fuera.
 
 ## 3. Prueba en el computador (supervisor / administrador)
 

@@ -8,6 +8,9 @@
 //   3. Ignorar el «temblor» cuando el vehículo está quieto (el GPS se mueve unos metros sin moverte).
 
 export const PRECISION_MAXIMA_RUTA_M = 50
+// Más rápido que esto entre dos lecturas es un salto del GPS, no un vehículo (≈ 200 km/h).
+// En la prueba real del 27/11 un salto dio 279 km/h.
+export const VELOCIDAD_IMPOSIBLE_MS = 55
 
 const METROS_POR_GRADO = 111320
 
@@ -45,6 +48,10 @@ export function crearFiltroGps() {
       }
       // Cuánto puede haberse movido desde la última lectura (más rápido = más incertidumbre).
       const dt = Math.max((t - tAnterior) / 1000, 0)
+      // Salto imposible: se descarta sin mover la posición (a los 30 s se acepta igual, por si fue un viaje sin señal).
+      if (dt > 0 && dt < 30 && distanciaMetros([lat, lng], [latM, lngM]) / dt > VELOCIDAD_IMPOSIBLE_MS) {
+        return { lat, lng, precision: Math.sqrt(varianza), util: false }
+      }
       tAnterior = t
       const q = Math.max(3, velocidad || 0) // m/s
       varianza += dt * q * q
@@ -64,6 +71,23 @@ export function agregaPunto(ultimo, nuevo, precision, velocidad) {
   const d = distanciaMetros(ultimo, nuevo)
   if ((velocidad || 0) < 1 && d < Math.max(8, precision || 0)) return false
   return d >= 2
+}
+
+// Distancia total de una ruta guardada [{lat, lng, timestamp}], sin contar los saltos imposibles del GPS.
+export function distanciaRutaKm(puntos) {
+  let metros = 0
+  let previo = null
+  for (const p of puntos) {
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue
+    if (previo) {
+      const d = distanciaMetros([previo.lat, previo.lng], [p.lat, p.lng])
+      const dt = (new Date(p.timestamp) - new Date(previo.timestamp)) / 1000
+      if (dt > 0 && d / dt > VELOCIDAD_IMPOSIBLE_MS) continue // salto: se ignora este punto
+      metros += d
+    }
+    previo = p
+  }
+  return metros / 1000
 }
 
 export { METROS_POR_GRADO }

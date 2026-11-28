@@ -23,7 +23,9 @@ const VELOCIDAD_MINIMA_KMH = 8  // detenido: los movimientos son del teléfono e
 const ESPERA_CONFIRMAR_MS = 1500 // el GPS informa la velocidad con ~1 s de retraso
 const INTERVALO_DIRECCION_MS = 60000
 const UMBRAL_EVENTO_GPS = 3          // m/s²: desde aquí el backend lo cuenta como frenada o arranque
-const ESPERA_ENTRE_EVENTOS_MS = 5000
+// Una frenada larga dura varios segundos: en la prueba real del 27/11 una misma frenada
+// contó dos veces con 7 s de diferencia. Entre dos eventos se esperan 10 s.
+const ESPERA_ENTRE_EVENTOS_MS = 10000
 const AUSENCIA_AVISO_MS = 10000      // fuera de la pantalla más de esto: se avisa del hueco en la ruta
 const CLAVE_VIAJE_ACTIVO = 'driveguard:viajeActivo'
 
@@ -206,7 +208,7 @@ export default function VistaViaje() {
     // Siempre se escucha: algunos navegadores responden «denegado» y aun así envían
     // los datos. El estado pasa a «acelerómetro» con la primera lectura real del sensor.
     window.removeEventListener('devicemotion', escucharMovimiento)
-    detector.current = crearDetector()
+    detector.current = crearDetector({ esperaMs: ESPERA_ENTRE_EVENTOS_MS })
     sensorActivo.current = false
     setSensor(permiso === 'denegado' ? 'denegado' : 'solo_gps')
     window.addEventListener('devicemotion', escucharMovimiento)

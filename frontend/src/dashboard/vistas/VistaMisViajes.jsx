@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { etiquetaTipo, formatearFechaHora, leerJson } from '../datos'
 import { useCarga } from '../useCarga'
 import MapaIncidentes from '../MapaIncidentes'
-import { distanciaMetros } from '../filtroGps'
+import { distanciaRutaKm } from '../filtroGps'
 
 // «Mis viajes» — el conductor ve sus viajes guardados: la ruta completa en el mapa,
 // dónde ocurrió cada frenada o exceso, la distancia, la duración y su nivel de seguridad.
@@ -11,12 +11,6 @@ function duracion(inicio, fin) {
   if (!inicio || !fin) return '—'
   const min = Math.max(0, Math.round((new Date(fin) - new Date(inicio)) / 60000))
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`
-}
-
-function distanciaKm(ruta) {
-  let m = 0
-  for (let i = 1; i < ruta.length; i++) m += distanciaMetros(ruta[i - 1], ruta[i])
-  return m / 1000
 }
 
 function resumenTipos(porTipo) {
@@ -51,7 +45,8 @@ export default function VistaMisViajes() {
         lng: i.lng === null ? null : Number(i.lng),
         recorrido_id: seleccionado,
       }))
-      setDetalle({ id: seleccionado, datos: [{ recorrido: { id: seleccionado, ...viaje }, ruta, incidentes: inc }], nivel, error: '' })
+      const km = distanciaRutaKm((Array.isArray(gps) ? gps : []).map((p) => ({ lat: Number(p.lat), lng: Number(p.lng), timestamp: p.timestamp })))
+      setDetalle({ id: seleccionado, datos: [{ recorrido: { id: seleccionado, ...viaje }, ruta, incidentes: inc }], nivel, km, error: '' })
     }).catch((e) => { if (vigente) setDetalle({ id: seleccionado, datos: null, nivel: null, error: e.message }) })
     return () => { vigente = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,7 +85,7 @@ export default function VistaMisViajes() {
           <div className="viaje-estado">
             <div className="kpi">
               <div className="kpi-title">Distancia</div>
-              <div className="kpi-val">{cargado ? distanciaKm(ruta).toFixed(1) : '—'} <small>km</small></div>
+              <div className="kpi-val">{cargado ? detalle.km.toFixed(1) : '—'} <small>km</small></div>
             </div>
             <div className="kpi">
               <div className="kpi-title">Duración</div>
