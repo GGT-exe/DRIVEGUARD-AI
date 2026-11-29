@@ -142,6 +142,40 @@ test('si Gemini falla, responde con los datos e indica el motivo', async () => {
   }
 });
 
+test('pide razonamiento bajo a Gemini y, si el modelo no lo acepta, reintenta sin él', async () => {
+  process.env.GEMINI_API_KEY = 'clave-de-prueba';
+  const cuerpos = [];
+  const fetchImpl = async (u, op) => {
+    const cuerpo = JSON.parse(op.body);
+    cuerpos.push(cuerpo);
+    if (cuerpo.generationConfig.thinkingConfig) {
+      return { ok: false, status: 400, text: async () => '{"error":{"message":"thinking_level is not supported by this model"}}' };
+    }
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'pensando…', thought: true }, { text: 'Todo en orden.' }] } }] }) };
+  };
+  try {
+    await conServidor(async (url) => {
+      const r = await pedir(url, '/ia/preguntar', { metodo: 'POST', token: tokenDe('administrador'), cuerpo: { pregunta: 'resumen' } });
+      assert.equal(r.json.fuente, 'gemini');
+      assert.equal(r.json.respuesta, 'Todo en orden.', 'no muestra el razonamiento del modelo');
+      assert.deepEqual(cuerpos[0].generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+      assert.equal(cuerpos[1].generationConfig.thinkingConfig, undefined);
+      assert.equal(cuerpos.length, 2);
+    }, { fetchImpl });
+
+    process.env.GEMINI_THINKING = 'off';
+    cuerpos.length = 0;
+    await conServidor(async (url) => {
+      await pedir(url, '/ia/preguntar', { metodo: 'POST', token: tokenDe('administrador'), cuerpo: { pregunta: 'resumen' } });
+      assert.equal(cuerpos.length, 1, 'con GEMINI_THINKING=off no se envía el ajuste');
+      assert.equal(cuerpos[0].generationConfig.thinkingConfig, undefined);
+    }, { fetchImpl });
+  } finally {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_THINKING;
+  }
+});
+
 test('validaciones: pregunta vacía, demasiado larga y sin sesión', async () => {
   await conServidor(async (url) => {
     const admin = tokenDe('administrador');

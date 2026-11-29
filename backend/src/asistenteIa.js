@@ -17,7 +17,7 @@ const { normalizarRol } = require('./middlewareRol');
 const { responderError } = require('./manejarError');
 const { calcularEstadoRecorrido } = require('./nivelSeguridad');
 const { calcularPuntajeRiesgo, categoriaRiesgo } = require('./ranking');
-const { hayCupoGemini, URL_GEMINI } = require('./iaRiesgo');
+const { hayCupoGemini, llamarGemini } = require('./iaRiesgo');
 
 const DIAS = 30;
 const MAX_RECORRIDOS = 300;
@@ -204,22 +204,22 @@ function construirPromptAsistente(pregunta, resumen, usuario) {
 }
 
 async function preguntarAGemini(prompt, { fetchImpl = fetch } = {}) {
-  const clave = process.env.GEMINI_API_KEY;
-  if (!clave) throw new Error('sin_clave');
+  if (!process.env.GEMINI_API_KEY) throw new Error('sin_clave');
   const modelo = process.env.GEMINI_MODEL || 'gemini-flash-latest';
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), Number(process.env.GEMINI_TIMEOUT_MS || 12000));
   try {
-    const r = await fetchImpl(`${URL_GEMINI}/${encodeURIComponent(modelo)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 600 } }),
+    // Con razonamiento bajo (ver ajustePensamiento en iaRiesgo.js). El razonamiento cuenta dentro
+    // de maxOutputTokens: con 600 la respuesta podía quedar vacía, por eso el margen es mayor.
+    const json = await llamarGemini({
+      modelo,
+      fetchImpl,
       signal: controlador.signal,
+      cuerpo: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } },
     });
-    if (!r.ok) throw new Error(`Gemini respondió ${r.status}`);
-    const json = await r.json();
-    const texto = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
-    if (!texto) throw new Error('respuesta vacía');
+    const partes = json?.candidates?.[0]?.content?.parts || [];
+    const texto = partes.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+    if (!texto) throw new Error(`respuesta vacía (${json?.candidates?.[0]?.finishReason || 'sin motivo'})`);
     return { texto, modelo };
   } finally {
     clearTimeout(temporizador);

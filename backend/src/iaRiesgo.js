@@ -155,28 +155,61 @@ function hayCupoGemini(ahora = Date.now()) {
   return true;
 }
 
-async function clasificarConGemini(datos, { fetchImpl = fetch, referencia } = {}) {
+// Los modelos Gemini 3 «piensan» antes de responder. Con el razonamiento por defecto, una
+// pregunta con el resumen de la flota tardó más de 30 s (prueba del 28/11 con gemini-3.8-flash)
+// y el backend se quedaba sin respuesta. Se pide razonamiento bajo: GEMINI_THINKING = low
+// (por defecto), minimal, medium o high; «off» no envía el ajuste.
+function ajustePensamiento() {
+  const nivel = String(process.env.GEMINI_THINKING || 'low').trim().toLowerCase();
+  return !nivel || nivel === 'off' ? null : { thinkingLevel: nivel };
+}
+
+/**
+ * Llama a generateContent con la clave en la cabecera. Si el modelo no acepta el ajuste de
+ * razonamiento (400 que menciona «thinking»), reintenta una vez sin él. Lanza un Error con el
+ * código HTTP si Gemini responde con error. Devuelve el JSON de la respuesta.
+ */
+async function llamarGemini({ modelo, cuerpo, signal, fetchImpl = fetch }) {
   const clave = process.env.GEMINI_API_KEY;
-  if (!clave) throw new Error('Falta GEMINI_API_KEY');
+  if (!clave) throw new Error('sin_clave');
+  const url = `${URL_GEMINI}/${encodeURIComponent(modelo)}:generateContent`;
+  const enviar = (datos) => fetchImpl(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
+    body: JSON.stringify(datos),
+    signal,
+  });
+  const leerError = async (r) => (typeof r.text === 'function' ? r.text().catch(() => '') : '');
+
+  const pensamiento = ajustePensamiento();
+  let r = await enviar(pensamiento
+    ? { ...cuerpo, generationConfig: { ...cuerpo.generationConfig, thinkingConfig: pensamiento } }
+    : cuerpo);
+  if (!r.ok && r.status === 400 && pensamiento) {
+    const detalle = await leerError(r);
+    if (!/thinking/i.test(detalle)) throw new Error(`Gemini respondió 400: ${detalle.slice(0, 160)}`);
+    r = await enviar(cuerpo); // este modelo no acepta el ajuste: se pide sin él
+  }
+  if (!r.ok) throw new Error(`Gemini respondió ${r.status}: ${(await leerError(r)).slice(0, 160)}`);
+  return r.json();
+}
+
+async function clasificarConGemini(datos, { fetchImpl = fetch, referencia } = {}) {
+  if (!process.env.GEMINI_API_KEY) throw new Error('Falta GEMINI_API_KEY');
   const modelo = process.env.GEMINI_MODEL || 'gemini-flash-latest';
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), Number(process.env.GEMINI_TIMEOUT_MS || 8000));
   try {
-    const r = await fetchImpl(`${URL_GEMINI}/${encodeURIComponent(modelo)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
-      body: JSON.stringify({
+    const json = await llamarGemini({
+      modelo,
+      fetchImpl,
+      signal: controlador.signal,
+      cuerpo: {
         contents: [{ role: 'user', parts: [{ text: construirPrompt(datos, referencia) }] }],
         generationConfig: { temperature: 0.1, responseMimeType: 'application/json', responseSchema: ESQUEMA_RESPUESTA },
-      }),
-      signal: controlador.signal,
+      },
     });
-    if (!r.ok) {
-      const cuerpo = await r.text().catch(() => '');
-      throw new Error(`Gemini respondió ${r.status}: ${cuerpo.slice(0, 160)}`);
-    }
-    const json = await r.json();
-    const texto = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    const texto = (json?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
     return { fuente: 'gemini', modelo, ...validarRespuestaGemini(JSON.parse(texto)) };
   } finally {
     clearTimeout(temporizador);
@@ -297,6 +330,8 @@ module.exports = {
   clasificarConModelo,
   clasificarConFormula,
   clasificarConGemini,
+  llamarGemini,
+  ajustePensamiento,
   validarRespuestaGemini,
   extraerCaracteristicas,
   construirPrompt,
