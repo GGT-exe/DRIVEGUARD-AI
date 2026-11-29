@@ -6,7 +6,7 @@
 Los conductores se registran solos en el login. Supervisores, gerentes y administradores los crea el administrador desde *Usuarios*.
 
 **Olvidé mi contraseña.**
-Pide al administrador que te asigne una nueva. (El sistema no envía correos de recuperación en esta versión.)
+En el login pulsa **¿Olvidaste tu contraseña?**: llega un código de 6 dígitos al correo, válido por 15 minutos, y con él pones una contraseña nueva. Si el correo no llega (el envío necesita SMTP configurado en Render), el administrador te puede asignar una nueva desde *Usuarios*.
 
 **¿Por qué la primera carga tarda tanto?**
 El servidor está en un plan gratuito que se duerme tras 15 minutos sin uso. Despierta en menos de 1 minuto.
@@ -27,6 +27,12 @@ Cuando el nivel de seguridad de un recorrido cae bajo el umbral (por defecto 50)
 
 **Me llegan muchas alertas de frenada.**
 El administrador puede bajar la sensibilidad en *Umbrales* (por ejemplo, frenada brusca desde −3,5 en vez de −3).
+
+**¿La cámara del celular graba video?**
+No. Durante «Mi viaje» la cámara trasera queda encendida, con una vista pequeña marcada «REC», y solo toma **una foto** en el momento de una frenada o aceleración brusca. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
+
+**¿Por qué el Asistente IA a veces dice «Calculado con los datos de la flota»?**
+Porque esa vez no respondió Gemini (cupo gratuito agotado, demora o sin clave configurada) y el sistema respondió con los mismos datos. La respuesta es correcta, pero más corta. Cuando responde la IA, debajo dice «IA (Gemini)».
 
 **¿Las alertas de otra flota me pueden llegar?**
 No. Cada usuario con flota asignada solo recibe las alertas de su flota.

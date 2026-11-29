@@ -32,6 +32,7 @@ Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y la
 **Fotos de emergencia de la flota (arriba).** Durante «Mi viaje», el celular del conductor toma una foto sola con la cámara trasera en cada frenada brusca o aceleración repentina (ver *Mi viaje*). Aquí aparecen en cuanto llegan, sin recargar la página, con el conductor, el tipo de evento, la gravedad y la hora; las que llegaron mientras tenías la pantalla abierta se marcan en rojo. Toca una para verla en grande. Cada usuario ve las mismas fotos que en el historial: el conductor solo las suyas y quien tiene flota asignada solo las de su flota.
 
 **Registro manual con la cámara de este equipo (abajo).** Pulsa **Usar la cámara de este equipo** (la cámara ya no se enciende sola al abrir la pestaña):
+
 1. Permite el acceso a la cámara cuando el navegador lo pida. Si lo negaste, la pantalla lo explica y cómo corregirlo.
 2. Elige el **recorrido** al que pertenece el evento. Con recorrido, el incidente queda ligado a él (aparece en el mapa), se avisa en tiempo real a los supervisores y se evalúan las notificaciones críticas. Sin recorrido solo se guarda.
 3. Elige el tipo de evento y el nivel de riesgo, y pulsa **Registrar incidente y alertar**. Si no capturaste una imagen, se toma una del fotograma actual.
@@ -81,7 +82,7 @@ Lista de tus viajes con fecha, duración y cantidad de eventos. Al tocar uno ves
 | Mensaje de umbral “no existe” al guardar | Un técnico debe ejecutar `node src/sembrar-umbrales.js` en el backend. |
 
 ## Parte 2. API (resumen)
-Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Authorization: Bearer <token>` (JWT de `/login`, 8 h). Errores: JSON `{ "error": "mensaje" }` con 400 (datos inválidos), 401 (sin sesión / token vencido), 403 (rol insuficiente), 404, 500.
+Base: `https://driveguard-backend-4uk5.onrender.com`. Autenticación: cabecera `Authorization: Bearer <token>` (JWT de `/login`, 8 h). Errores: JSON `{ "error": "mensaje" }` con 400 (datos inválidos), 401 (sin sesión / token vencido), 403 (rol insuficiente), 404, 500.
 
 | Método y ruta | Rol | Descripción |
 |---|---|---|

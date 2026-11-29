@@ -10,10 +10,12 @@ Una página por rol. Para el detalle de cada pantalla ver el manual `docs/H25-ma
 ## Conductor
 
 1. **Crear la cuenta:** en el login pulsa *Crear una cuenta nueva* (nombre, correo, contraseña). La cuenta queda con rol conductor.
-2. **Inicio:** tu nivel de seguridad y la clasificación de riesgo de tus últimos recorridos.
-3. **Alertas:** cada frenada brusca o exceso aparece al instante, con su severidad (bajo, medio, alto).
-4. **Historial y Mapa:** dónde y cuándo ocurrieron tus incidentes.
-5. Solo ves **tus** datos. Si ves algo de otro conductor, avisa al administrador.
+2. **Mi viaje (en el celular, con https):** permite la ubicación y pulsa **Iniciar viaje**; permite también la cámara y, en iPhone, el sensor de movimiento. Pon el celular en un soporte con la cámara trasera hacia la vía y deja la pantalla abierta. Cada frenada, aceleración o exceso aparece en grande, vibra, queda marcado en el mapa y, si hay cámara, va con una foto del momento. Pulsa **Finalizar viaje** al terminar.
+3. **Mis viajes:** tus viajes con la ruta, los eventos, la distancia y el nivel de seguridad.
+4. **Inicio y Alertas:** tu nivel de seguridad, la clasificación de riesgo de tus recorridos y cada alerta con su severidad (bajo, medio, alto).
+5. **Historial:** cuándo ocurrieron tus incidentes. (El Mapa de incidentes de la flota es para supervisores, gerentes y administradores.)
+6. **Asistente IA:** pregúntale en lenguaje normal por tus viajes, por ejemplo «¿Cómo voy esta semana?».
+7. Solo ves **tus** datos. Si ves algo de otro conductor, avisa al administrador.
 
 ## Supervisor de flota
 
@@ -22,8 +24,9 @@ Una página por rol. Para el detalle de cada pantalla ver el manual `docs/H25-ma
 3. **Alertas:** lo que pasa en este momento en tu flota.
 4. **Mapa:** elige un recorrido; los marcadores tienen el color del nivel de riesgo.
 5. **Historial:** filtra por conductor, tipo de vehículo y fechas.
-6. **Cámara:** registra un incidente con imagen.
-7. Si tienes una flota asignada, solo ves esa flota.
+6. **Cámara:** arriba ves al instante las fotos que toma el celular del conductor en cada frenada o aceleración brusca; toca una para verla en grande. Abajo puedes registrar un incidente a mano con la cámara de tu equipo.
+7. **Asistente IA:** resumen de tu flota de los últimos 30 días y preguntas en lenguaje normal («¿Qué conductor debería recibir capacitación primero?»). Si debajo dice «IA (Gemini)», respondió la inteligencia artificial; si dice «Calculado con los datos de la flota», respondió el sistema con los datos.
+8. Si tienes una flota asignada, solo ves esa flota.
 
 ## Gerente de flota
 
@@ -55,3 +58,4 @@ Todo lo del gerente, y además:
 | Me sacó al login | La sesión dura 8 horas. Vuelve a ingresar. |
 | No veo una pestaña | Tu rol no la tiene. Pide el cambio al administrador. |
 | Llegan demasiadas alertas | El administrador puede ajustar los umbrales. |
+| Olvidé la contraseña | En el login, **¿Olvidaste tu contraseña?**: llega un código de 6 dígitos al correo. |

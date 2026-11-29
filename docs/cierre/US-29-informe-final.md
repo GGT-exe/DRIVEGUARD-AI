@@ -29,13 +29,13 @@ IA (Gemini, con modelo local v2 de respaldo) → dashboard React (Vite). Monitor
 | 8 | — | Se replanificó: US-34 pasó al Sprint 9 y US-35 a US-37 al Sprint 10 |
 | 9 | US-34, US-38 | Varias flotas sin mezclar alertas, clasificación de riesgo con IA vía API (Gemini) |
 | 10 | US-35 a US-37 | API para sistemas externos con webhooks, capacitación y entrega, resultados y plan de soporte |
-| 10 (ampliación) | US-02/03 con el celular, US-40 a US-43 y pendientes de US-19, US-22, US-26 a US-29 | Como sobró tiempo en el Sprint 10, se agregaron tareas: GPS y acelerómetro del celular en «Mi viaje», «Mis viajes», Asistente IA, recuperación de contraseña, rama del equipo como predeterminada, respaldos con prueba de restauración, reparación de la gestión de usuarios y correcciones finales (H26) |
+| 10 (ampliación) | US-02/03 y US-05 con el celular, US-40 a US-43 y pendientes de US-19, US-22, US-26 a US-29 | Como sobró tiempo en el Sprint 10, se agregaron tareas: GPS y acelerómetro del celular en «Mi viaje», foto automática de la cámara en cada frenada (US-05), «Mis viajes», Asistente IA, recuperación de contraseña, rama del equipo como predeterminada, respaldos con prueba de restauración, reparación de la gestión de usuarios y correcciones finales (H26) |
 
 ## 3. Resultados medidos
 
 Ver el detalle y las fuentes en `US-37-resultados-finales.md`. Lo principal:
 
-- **100 pruebas automáticas** pasan (26/11/2026).
+- **130 pruebas automáticas** pasan (28/11/2026).
 - Modelo v2: **F1 0,776** (antes 0,456) y **82,5 % menos falsas alarmas**, con recall 0,88 (datos sintéticos).
 - Consultas por recorrido **10–20 veces más rápidas** tras los índices (H27, base local).
 - **Pendientes de medir en producción:** disponibilidad mensual, tiempos p95 en Render, prueba de carga multi-flota e incidentes reales detectados.
@@ -65,7 +65,7 @@ Ver el detalle y las fuentes en `US-37-resultados-finales.md`. Lo principal:
 
 ## 6. Mejoras futuras
 
-- Recuperación de contraseña por correo.
+- Configurar el correo (SMTP) en producción para que la recuperación de contraseña y los reportes lleguen por correo.
 - Que un usuario desactivado pierda el acceso de inmediato (hoy su sesión abierta dura hasta 8 horas).
 - Pantalla para administrar los sistemas externos (US-35); hoy se administran por API.
 - Plan pago de Render con autoescalado y Redis para Socket.io con varias instancias (US-34).

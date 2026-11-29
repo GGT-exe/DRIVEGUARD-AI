@@ -16,7 +16,7 @@ medido en producción aparece como **pendiente**, con el comando exacto para med
 
 | Indicador | Valor | Fecha | Fuente |
 |---|---|---|---|
-| Pruebas automáticas del backend | **100 de 100 pasan** | 26/11/2026 | `cd backend; npm test` |
+| Pruebas automáticas del backend | **130 de 130 pasan** | 28/11/2026 | `cd backend; npm test` |
 | Pruebas de integración de extremo a extremo | 12 de 13 OK, 1 limitada (el dashboard no enviaba el token; corregido en H26 #2) | 25/10/2026 | `docs/evidencias/H24-resultados.md` |
 | Hallazgos de la revisión de errores (H26) | 12 encontrados; 11 corregidos; 1 abierto que no es de código: las limitaciones del plan gratuito de Render, mitigadas con el plan H28 | 26/11/2026 | `docs/H26-errores-priorizados.md` |
 | Build y lint del frontend | Correctos, sin errores | 26/11/2026 | `cd frontend; npm run build; npx eslint src` |

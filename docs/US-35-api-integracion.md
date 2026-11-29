@@ -45,7 +45,7 @@ Cada alta, rotación y desactivación queda en la auditoría (Historia 23).
 ## 3. Consulta desde el sistema externo
 
 ```bash
-curl -H "x-api-key: dg_..." "https://driveguard-ai-1yop.onrender.com/api/externa/v1/incidentes?desde=2026-11-01&hasta=2026-11-30&limite=100"
+curl -H "x-api-key: dg_..." "https://driveguard-backend-4uk5.onrender.com/api/externa/v1/incidentes?desde=2026-11-01&hasta=2026-11-30&limite=100"
 ```
 
 Parámetros de `/incidentes`: `desde` y `hasta` (AAAA-MM-DD, el día "hasta" se incluye completo) y `limite` (1–500, por defecto 100).
@@ -81,7 +81,7 @@ Cuando la Historia 21 detecta un **nivel de seguridad bajo** o **incidentes repe
 
 ```powershell
 cd backend
-$env:API_URL="https://driveguard-ai-1yop.onrender.com"; $env:CLAVE_API="dg_..."; node scripts/cliente-externo-ejemplo.js
+$env:API_URL="https://driveguard-backend-4uk5.onrender.com"; $env:CLAVE_API="dg_..."; node scripts/cliente-externo-ejemplo.js
 ```
 
 Muestra los últimos incidentes y el nivel de riesgo de cada conductor. Con `WEBHOOK_SECRETO` y `PUERTO_WEBHOOK`
