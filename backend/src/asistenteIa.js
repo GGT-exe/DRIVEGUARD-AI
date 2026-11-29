@@ -205,7 +205,7 @@ function construirPromptAsistente(pregunta, resumen, usuario) {
 
 async function preguntarAGemini(prompt, { fetchImpl = fetch } = {}) {
   if (!process.env.GEMINI_API_KEY) throw new Error('sin_clave');
-  const modelo = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const modelo = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), Number(process.env.GEMINI_TIMEOUT_MS || 12000));
   try {

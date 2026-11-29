@@ -41,8 +41,12 @@ scikit-learn sí existe (US-32): se entrena en `ia/` y el backend lo usa como re
 | Variable | Valor |
 |---|---|
 | `GEMINI_API_KEY` | clave de https://aistudio.google.com/apikey |
-| `GEMINI_MODEL` | `gemini-flash-latest` (o el modelo que se prefiera) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` (o el modelo que se prefiera) |
+| `GEMINI_TIMEOUT_MS` | `30000` (espera máxima por respuesta, en ms) |
+| `GEMINI_THINKING` | `low` por defecto · `minimal` · `medium` · `high` · `off` |
 | `IA_PROVEEDOR` | `auto` · `gemini` · `modelo` · `formula` |
+
+**Por qué `gemini-3.5-flash-lite` (prueba en producción del 28/11/2026):** `gemini-flash-latest` no respondía en 60 s; `gemini-2.5-flash` ya no está disponible para claves nuevas (404); `gemini-3.8-flash` respondía, pero con el razonamiento por defecto tardaba más de 30 s y luego se le acabó el cupo gratuito (429). Con `gemini-3.5-flash-lite` y razonamiento bajo, el Asistente respondió en 2,3 s. Si un modelo devuelve 429, se cambia `GEMINI_MODEL` por otro «lite» sin tocar el código.
 
 **Volver al modelo anterior sin tocar código:** `IA_PROVEEDOR=formula`.
 `GET /ia/estado` (administrador) muestra qué proveedor está activo.

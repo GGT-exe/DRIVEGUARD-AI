@@ -10,8 +10,8 @@
 //   modelo  solo el modelo local v2 (sin llamadas externas)
 //   formula modelo anterior v1 (100 - 5·excesos - 10·frenadas). Es el "volver atrás".
 //
-// Variables: GEMINI_API_KEY, GEMINI_MODEL (por defecto gemini-flash-latest),
-// GEMINI_MAX_POR_MINUTO (10), GEMINI_TIMEOUT_MS (8000), IA_CACHE_MINUTOS (10).
+// Variables: GEMINI_API_KEY, GEMINI_MODEL (por defecto gemini-3.5-flash-lite),
+// GEMINI_MAX_POR_MINUTO (10), GEMINI_TIMEOUT_MS (8000), GEMINI_THINKING (low), IA_CACHE_MINUTOS (10).
 
 const path = require('path');
 const fs = require('fs');
@@ -196,7 +196,7 @@ async function llamarGemini({ modelo, cuerpo, signal, fetchImpl = fetch }) {
 
 async function clasificarConGemini(datos, { fetchImpl = fetch, referencia } = {}) {
   if (!process.env.GEMINI_API_KEY) throw new Error('Falta GEMINI_API_KEY');
-  const modelo = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const modelo = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), Number(process.env.GEMINI_TIMEOUT_MS || 8000));
   try {
@@ -319,7 +319,7 @@ function estadoIa() {
   return {
     proveedor: proveedorConfigurado(),
     gemini_configurado: Boolean(process.env.GEMINI_API_KEY),
-    gemini_modelo: process.env.GEMINI_MODEL || 'gemini-flash-latest',
+    gemini_modelo: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     modelo_local: modelo ? { version: modelo.version, entrenado: modelo.entrenado, origen_datos: modelo.origen_datos, metricas: modelo.metricas?.v2 } : null,
     en_cache: cache.size,
   };
