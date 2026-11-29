@@ -5,6 +5,7 @@ import { leerJson, formatearHora, etiquetaTipo, riesgoDe } from '../datos'
 import { useNotificaciones } from '../contextoNotificaciones'
 import { crearDetector, leerMovimiento, pedirPermisoMovimiento } from '../detectorMovimiento'
 import { agregaPunto, crearFiltroGps, distanciaMetros } from '../filtroGps'
+import { abrirCamaraTrasera, camaraViva, cerrarCamara, fotoDe, MENSAJE_CAMARA } from '../camaraViaje'
 
 // Mi viaje — US-02 y US-03 con el celular real (antes solo con el simulador).
 //  - GPS del teléfono (Geolocation del navegador): posición, calles en el mapa, ruta y velocidad.
@@ -14,6 +15,8 @@ import { agregaPunto, crearFiltroGps, distanciaMetros } from '../filtroGps'
 //    se marcan en el mapa en el punto donde ocurrieron.
 //  - El viaje se guarda en el servidor: si la página se recarga (por ejemplo, el celular la
 //    descarta al cambiar de pestaña), la ruta y las marcas se recuperan y el viaje se retoma solo.
+//  - US-05: la cámara trasera queda abierta durante el viaje y, en cada frenada o aceleración
+//    brusca, toma una foto sola que viaja con la lectura; el supervisor la ve en «Cámara».
 
 const CENTRO = [8.2356, -73.3561] // Ocaña, mientras llega la primera ubicación
 const INTERVALO_ENVIO_MS = 1000
@@ -110,8 +113,16 @@ export default function VistaViaje() {
   const [sensor, setSensor] = useState('pendiente')
   const [fuerza, setFuerza] = useState(0)
   const [eventos, setEventos] = useState(0)
+  const [camara, setCamara] = useState('pendiente')
+  const [fotos, setFotos] = useState(0)
+  const [ultimaFoto, setUltimaFoto] = useState(null)
 
   const watchId = useRef(null)
+  const streamCamara = useRef(null)
+  const videoCamara = useRef(null)
+  const lienzoCamara = useRef(null)
+  const abriendoCamara = useRef(false)
+  const camaraCancelada = useRef(false)
   const activoRef = useRef(false)
   const recorridoRef = useRef(null)
   const anterior = useRef(null)      // { punto, t, v (m/s), precision }
@@ -168,13 +179,63 @@ export default function VistaViaje() {
     try {
       await leerJson('/lecturas', { method: 'POST', body: JSON.stringify({ recorrido_id: rec.id, ...cuerpo }) })
       setEnviadas((n) => n + 1)
+      if (cuerpo.imagen) {
+        setFotos((n) => n + 1)
+        setUltimaFoto(cuerpo.imagen)
+      }
     } catch {
       setFallidas((n) => n + 1)
     }
   }, [])
 
+  // ---- Cámara trasera (US-05): foto automática en cada evento ----
+  const encenderCamara = useCallback(async () => {
+    if (camaraViva(streamCamara.current) || abriendoCamara.current) return
+    abriendoCamara.current = true
+    camaraCancelada.current = false
+    try {
+      const stream = await abrirCamaraTrasera()
+      // Si el viaje se finalizó mientras el navegador pedía permiso, no se deja la cámara encendida.
+      if (camaraCancelada.current) { cerrarCamara(stream); return }
+      cerrarCamara(streamCamara.current)
+      streamCamara.current = stream
+      setCamara('activa')
+    } catch (e) {
+      setCamara(e.motivo || 'error')
+    } finally {
+      abriendoCamara.current = false
+    }
+  }, [])
+
+  const apagarCamara = useCallback(() => {
+    camaraCancelada.current = true
+    cerrarCamara(streamCamara.current)
+    streamCamara.current = null
+    setCamara('pendiente')
+  }, [])
+
+  // El <video> de la vista previa recibe el stream cuando la cámara queda activa.
+  useEffect(() => {
+    const video = videoCamara.current
+    if (camara !== 'activa' || !video || !streamCamara.current) return
+    if (video.srcObject !== streamCamara.current) video.srcObject = streamCamara.current
+    video.play?.().catch(() => {})
+  }, [camara, activo])
+
+  // Foto del instante actual (o null si la cámara no está dando imagen).
+  const tomarFoto = useCallback(() => {
+    if (!camaraViva(streamCamara.current)) return null
+    try {
+      return fotoDe(videoCamara.current, lienzoCamara.current || undefined)
+    } catch {
+      return null
+    }
+  }, [])
+
   // ---- Acelerómetro: frenadas y aceleraciones bruscas ----
   const alEventoSensor = useCallback((magnitud) => {
+    // La foto se toma en el instante del evento; el envío espera a que el GPS lo confirme.
+    const foto = tomarFoto()
     // Se espera un momento para que el GPS refleje el cambio de velocidad.
     setTimeout(() => {
       if (!activoRef.current || !anterior.current) return
@@ -187,9 +248,9 @@ export default function VistaViaje() {
       if (!signo) return                  // curva o bache: no se reporta
       const [lat, lng] = anterior.current.punto
       setEventos((n) => n + 1)
-      enviar({ velocidad: Math.round(vKmh * 10) / 10, aceleracion: signo * magnitud, lat, lng })
+      enviar({ velocidad: Math.round(vKmh * 10) / 10, aceleracion: signo * magnitud, lat, lng, ...(foto ? { imagen: foto } : {}) })
     }, ESPERA_CONFIRMAR_MS)
-  }, [enviar])
+  }, [enviar, tomarFoto])
 
   useEffect(() => {
     alMovimientoRef.current = (e) => {
@@ -227,7 +288,8 @@ export default function VistaViaje() {
     setActivo(true)
     guardarActivo(rec.id)
     mantenerPantalla()
-  }, [encenderSensor, mantenerPantalla])
+    encenderCamara() // si ya se abrió con el botón, no hace nada
+  }, [encenderSensor, mantenerPantalla, encenderCamara])
 
   // Al abrir: ¿hay un viaje en curso? Se recupera su ruta y, si estaba activo, se retoma solo.
   useEffect(() => {
@@ -258,6 +320,8 @@ export default function VistaViaje() {
       }
       if (!activoRef.current) return
       mantenerPantalla()
+      // Al bloquear el celular o cambiar de aplicación, el navegador suele cortar la cámara.
+      if (!camaraViva(streamCamara.current)) encenderCamara()
       const fuera = ocultoDesde.current ? Date.now() - ocultoDesde.current : 0
       ocultoDesde.current = null
       if (fuera >= AUSENCIA_AVISO_MS) {
@@ -268,7 +332,7 @@ export default function VistaViaje() {
     }
     document.addEventListener('visibilitychange', alCambiar)
     return () => document.removeEventListener('visibilitychange', alCambiar)
-  }, [mantenerPantalla, cargarViaje])
+  }, [mantenerPantalla, cargarViaje, encenderCamara])
 
   // Alertas en vivo: vibrar y mostrar la más reciente en grande.
   const alertasEnVivo = items.filter((i) => i.origen === 'en_vivo')
@@ -337,18 +401,20 @@ export default function VistaViaje() {
       // Con acelerómetro, las frenadas se envían como evento aparte (más precisas que el GPS).
       // Solo con GPS: una misma frenada dura varios segundos; se reporta una vez cada 5 s.
       let aEnviar = sensorActivo.current ? 0 : Math.round(a * 100) / 100
+      let foto = null
       if (Math.abs(aEnviar) >= UMBRAL_EVENTO_GPS) {
         if (t - ultimoEventoGps.current < ESPERA_ENTRE_EVENTOS_MS) aEnviar = 0
-        else ultimoEventoGps.current = t
+        else { ultimoEventoGps.current = t; foto = tomarFoto() } // evento: va con foto
       }
       enviar({
         velocidad: Math.round(v * 3.6 * 10) / 10, // km/h
         aceleracion: aEnviar, // m/s²
         // Una ubicación imprecisa no se guarda: la velocidad sí.
         ...(f.util ? { lat: f.lat, lng: f.lng } : {}),
+        ...(foto ? { imagen: foto } : {}),
       })
     }
-  }, [enviar])
+  }, [enviar, tomarFoto])
 
   useEffect(() => {
     if (sinGps || inseguro) return undefined
@@ -368,12 +434,20 @@ export default function VistaViaje() {
     wakeLock.current?.release?.().catch(() => {})
   }, [escucharMovimiento])
 
+  // Al salir de «Mi viaje» (otra pestaña del dashboard) se apaga la cámara.
+  useEffect(() => () => {
+    camaraCancelada.current = true
+    cerrarCamara(streamCamara.current)
+    streamCamara.current = null
+  }, [])
+
   // ---- Iniciar / finalizar ----
   const iniciar = async () => {
     setError('')
     setInfo('')
-    // iPhone: el permiso del sensor se pide en el mismo toque del botón.
+    // iPhone: el permiso del sensor y el de la cámara se piden en el mismo toque del botón.
     const permiso = pedirPermisoMovimiento()
+    encenderCamara()
     try {
       const r = await leerJson('/viajes/iniciar', { method: 'POST' })
       setRecorrido(r.recorrido)
@@ -382,10 +456,11 @@ export default function VistaViaje() {
       } else {
         setRuta([]); setMarcasGuardadas([]); setCargadoEn(Date.now())
         ultimoPuntoRuta.current = null
-        setEnviadas(0); setFallidas(0); setEventos(0)
+        setEnviadas(0); setFallidas(0); setEventos(0); setFotos(0); setUltimaFoto(null)
       }
       activar(r.recorrido, await permiso)
     } catch (e) {
+      apagarCamara()
       setError(e.message)
     }
   }
@@ -397,6 +472,7 @@ export default function VistaViaje() {
     setActivo(false)
     guardarActivo(null)
     apagarSensor()
+    apagarCamara()
     wakeLock.current?.release?.().catch(() => {})
     wakeLock.current = null
     try {
@@ -416,7 +492,8 @@ export default function VistaViaje() {
 
   const probarAlerta = () => {
     if (!posicion) return
-    enviar({ velocidad, aceleracion: -6.5, lat: posicion[0], lng: posicion[1] })
+    const foto = tomarFoto()
+    enviar({ velocidad, aceleracion: -6.5, lat: posicion[0], lng: posicion[1], ...(foto ? { imagen: foto } : {}) })
   }
 
   if (cargando) return <div className="empty">Cargando…</div>
@@ -473,6 +550,24 @@ export default function VistaViaje() {
         )}
       </div>
 
+      <div className="viaje-camara">
+        {activo && camara === 'activa' && (
+          <div className="viaje-camara-vista" aria-label="Vista previa de la cámara trasera">
+            <video ref={videoCamara} autoPlay playsInline muted />
+            <span className="viaje-camara-rec"><span className="live-dot" />REC</span>
+          </div>
+        )}
+        <div className="viaje-camara-texto">
+          <span><b>Cámara:</b> {activo ? (MENSAJE_CAMARA[camara] || MENSAJE_CAMARA.error) : MENSAJE_CAMARA.pendiente}</span>
+          {activo && fotos > 0 && <span className="mono">{fotos} foto(s) enviada(s) al supervisor</span>}
+          {activo && camara !== 'activa' && (
+            <button type="button" className="login-link" style={{ padding: 0, textAlign: 'left' }} onClick={encenderCamara}>Activar cámara</button>
+          )}
+        </div>
+        {activo && ultimaFoto && <img className="viaje-camara-foto" src={ultimaFoto} alt="Última foto tomada en un evento" />}
+      </div>
+      <canvas ref={lienzoCamara} style={{ display: 'none' }} />
+
       <div className="viaje-acciones">
         {!activo ? (
           <button type="button" className="btn viaje-btn" onClick={iniciar} disabled={sinGps || inseguro}>
@@ -527,7 +622,7 @@ export default function VistaViaje() {
         })}
       </div>
       <p className="field-hint" style={{ marginTop: 10 }}>
-        Pon el teléfono fijo en un soporte del vehículo y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación y los sensores hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba.
+        Pon el teléfono fijo en un soporte del vehículo, con la cámara trasera mirando hacia la vía, y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación, los sensores y la cámara hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba. La cámara no graba video: solo toma una foto en el momento de una frenada o aceleración brusca.
       </p>
     </div>
   )

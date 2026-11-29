@@ -107,6 +107,10 @@ export default function ProveedorNotificaciones({ children, usuario }) {
       recorrido_id: a.recorrido_id,
       lat: Number.isFinite(a.lat) ? a.lat : null,
       lng: Number.isFinite(a.lng) ? a.lng : null,
+      // US-05: el incidente trae la foto que tomó el celular (se ve en «Cámara»).
+      incidente_id: a.incidente_id || null,
+      con_foto: Boolean(a.con_foto),
+      conductorId: a.conductorId || null,
     }))
     return [...deServidor, ...deVivo].sort((a, b) => b.cuando - a.cuando)
   }, [guardadas, enVivo, conductores])

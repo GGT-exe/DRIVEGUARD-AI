@@ -3,11 +3,13 @@ import { useNotificaciones } from '../contextoNotificaciones'
 import { RIESGO, etiquetaTipo, formatearFechaHora, leerJson, riesgoDe } from '../datos'
 import { useCarga } from '../useCarga'
 
-// Monitoreo por cámara: muestra la cámara en vivo y permite registrar el
-// accidente con su imagen. Si se elige un recorrido, el servidor liga el
-// incidente a ese recorrido (aparece en el mapa) y avisa en tiempo real a los
-// supervisores. No hay detección automática en esta pantalla: el registro lo
-// dispara la persona que monitorea.
+// Monitoreo por cámara (US-05).
+//  1. Fotos de emergencia: el celular del conductor («Mi viaje») toma una foto sola en
+//     cada frenada o aceleración brusca. Aquí aparecen en cuanto llegan, con el conductor,
+//     el tipo de evento y la hora; al tocar una se ve en grande.
+//  2. Registro manual: quien monitorea puede usar la cámara de su equipo para registrar
+//     un incidente con su imagen. Si se elige un recorrido, el servidor lo liga (aparece en
+//     el mapa) y avisa en tiempo real a los supervisores.
 
 const TIPOS = [
   { valor: 'accidente', etiqueta: 'Accidente' },
@@ -24,7 +26,84 @@ const MENSAJES_CAMARA = {
   error: ['No se pudo iniciar la cámara', 'Puede que otra aplicación la esté usando. Ciérrala y recarga la página.'],
 }
 
+// Miniatura de una foto: la imagen se pide aparte para que la lista cargue rápido.
+function FotoMiniatura({ id }) {
+  const foto = useCarga(() => leerJson(`/incidentes/${id}/foto`), [id])
+  if (foto.datos?.imagen) return <img src={foto.datos.imagen} alt="Foto tomada por el celular del conductor" loading="lazy" />
+  return <span>{foto.error ? 'No se pudo cargar la foto' : 'Cargando foto…'}</span>
+}
+
+function FotosEmergencia() {
+  const { items } = useNotificaciones()
+  const [abierta, setAbierta] = useState(null)
+  // Cada alerta en vivo que trae foto vuelve a cargar la lista (sin esperar a recargar la página).
+  const llegadas = items.filter((i) => i.origen === 'en_vivo' && i.con_foto && i.incidente_id)
+  const nuevas = new Set(llegadas.map((i) => i.incidente_id))
+  const lista = useCarga(() => leerJson('/incidentes/fotos?limite=24'), [llegadas.length])
+  const fotos = lista.datos || []
+  const fotoAbierta = useCarga(() => (abierta ? leerJson(`/incidentes/${abierta.id}/foto`) : null), [abierta?.id])
+
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <div className="panel-head">
+        <h2>Fotos de emergencia de la flota</h2>
+        <span className="panel-note">{llegadas.length > 0 ? `${llegadas.length} nueva(s) en esta sesión` : 'Se actualiza sola'}</span>
+      </div>
+      {lista.error && <div className="errorbox" role="alert" style={{ margin: 14 }}>{lista.error}</div>}
+      {!lista.error && fotos.length === 0 && (
+        <div className="empty">
+          {lista.cargando ? 'Cargando…' : 'Todavía no hay fotos. El celular del conductor toma una sola en cada frenada o aceleración brusca durante «Mi viaje».'}
+        </div>
+      )}
+      {fotos.length > 0 && (
+        <div className="fotos-grid">
+          {fotos.map((f) => {
+            const riesgo = riesgoDe(f.nivel_riesgo)
+            return (
+              <button type="button" key={f.id} className={`foto-card ${nuevas.has(f.id) ? 'nueva' : ''}`} onClick={() => setAbierta(f)}>
+                <div className="foto-card-img"><FotoMiniatura id={f.id} /></div>
+                <div className="foto-card-info">
+                  <b>{etiquetaTipo(f.tipo)} · <span className={`badge ${riesgo.badge}`}>{riesgo.etiqueta}</span></b>
+                  <span>{f.conductor || 'Conductor sin nombre'} · {formatearFechaHora(f.fecha)}</span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {abierta && (
+        <div className="foto-grande" role="dialog" aria-label="Foto en grande" onClick={() => setAbierta(null)}>
+          {fotoAbierta.datos?.imagen ? <img src={fotoAbierta.datos.imagen} alt="Foto del evento en grande" /> : <p>Cargando foto…</p>}
+          <p>{etiquetaTipo(abierta.tipo)} · {abierta.conductor || 'Conductor sin nombre'} · {formatearFechaHora(abierta.fecha)} — toca para cerrar</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function VistaCamara() {
+  const [manual, setManual] = useState(false)
+  return (
+    <>
+      <FotosEmergencia />
+      {manual ? (
+        <RegistroManual />
+      ) : (
+        <div className="panel">
+          <div className="panel-head"><h2>Registro manual con la cámara de este equipo</h2></div>
+          <div className="pad">
+            <p className="field-hint" style={{ marginTop: 0 }}>
+              Para registrar un incidente que estás viendo, con una foto tomada desde este computador o celular.
+            </p>
+            <button type="button" className="btn secondary" onClick={() => setManual(true)}>Usar la cámara de este equipo</button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function RegistroManual() {
   const { conductores } = useNotificaciones()
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
@@ -131,7 +210,7 @@ export default function VistaCamara() {
     <div className="cam-layout">
       <div className="panel">
         <div className="panel-head">
-          <h2>Cámara del conductor</h2>
+          <h2>Cámara de este equipo</h2>
           <span className="panel-note">{estado === 'activa' ? 'Transmisión activa' : 'Sin transmisión'}</span>
         </div>
 
@@ -220,8 +299,8 @@ export default function VistaCamara() {
         </div>
 
         <p className="field-hint">
-          Esta pantalla no detecta accidentes por sí sola: quien monitorea los registra. La detección automática con IA
-          todavía no está conectada al dashboard.
+          Este registro lo hace quien monitorea. Las fotos automáticas llegan arriba, desde el celular del conductor,
+          en cada frenada o aceleración brusca.
         </p>
       </div>
     </div>

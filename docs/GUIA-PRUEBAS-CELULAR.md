@@ -12,6 +12,7 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 | Velocidad y ruta | GPS, cada segundo | Geolocalización del navegador |
 | Frenada brusca / aceleración repentina | **Acelerómetro** del teléfono; el GPS confirma si la velocidad bajó (frenada) o subió (arranque) | Sensor de movimiento del navegador (DeviceMotion) |
 | Exceso de velocidad | Velocidad del GPS contra el límite configurado | — |
+| Foto de la emergencia (US-05) | **Cámara trasera** del teléfono: una foto en el momento de cada frenada o aceleración brusca | Cámara del navegador (getUserMedia) |
 
 - **«Mi viaje» (rol conductor):** al abrir la pantalla ya muestra **«Estás en: calle, barrio, ciudad»** y el punto
   azul «Estás aquí» en el mapa. Al pulsar **Iniciar viaje** envía velocidad, ubicación y eventos al servidor.
@@ -81,11 +82,12 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 
 1. Abre la dirección https del paso 1.2 en **Chrome (Android)** o **Safari (iPhone)** y entra con la cuenta de conductor. Se abre **Mi viaje**.
 2. El navegador pregunta por la ubicación → **Permitir**. Sin iniciar nada, debe aparecer **«Estás en: …, Ocaña»** y el punto azul en tu posición real.
-3. Pulsa **Iniciar viaje**. En iPhone aparece otra pregunta por el **sensor de movimiento** → **Permitir**.
-4. Revisa la línea **Sensores**: debe decir **«Acelerómetro + GPS»**. Suben las **lecturas enviadas** y la precisión del GPS (ideal < 30 m).
+3. Pulsa **Iniciar viaje**. El navegador pregunta por la **cámara** → **Permitir**. En iPhone aparece otra pregunta por el **sensor de movimiento** → **Permitir**.
+4. Revisa la línea **Sensores**: debe decir **«Acelerómetro + GPS»**. Suben las **lecturas enviadas** y la precisión del GPS (ideal < 30 m). La línea **Cámara** debe decir **«Activa»**, con una vista previa pequeña marcada «REC» que muestra lo que ve la cámara trasera.
 5. Pon el teléfono **fijo en un soporte** y ve en un vehículo **como pasajero** (que conduzca otra persona): el mapa te sigue y dibuja la ruta en verde. «Fuerza» muestra en vivo lo que mide el acelerómetro.
 6. **Frenada real (segura):** a baja velocidad (20–30 km/h), en una calle sin tráfico, que el conductor frene con firmeza. Debe aparecer **una** alerta «Frenada brusca» y sumar 1 en «evento(s)». Pasar por un hueco **no** debe generar alerta.
-7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: aparece en rojo «Frenada brusca» y el teléfono vibra.
+7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: aparece en rojo «Frenada brusca (con foto)», el teléfono vibra, junto a la vista previa aparece la foto tomada y la línea Cámara suma «1 foto(s) enviada(s) al supervisor».
+   - **Foto en el computador:** con otra persona conectada como supervisor o administrador en la pestaña **Cámara**, la foto aparece arriba, en «Fotos de emergencia de la flota», marcada en rojo como nueva y sin recargar. Al tocarla se ve en grande.
 8. Con el límite en 10 km/h (paso 1.5) debe aparecer «Exceso de velocidad» al pasar de 10 km/h.
 9. Pulsa **Finalizar viaje** al terminar.
 10. **Revisa el viaje en «Mis viajes»:** la ruta completa, cada evento marcado, la distancia, la duración y el nivel de seguridad.

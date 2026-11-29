@@ -28,6 +28,7 @@ require.cache[ruta] = {
 
 const { server } = require('../src/server');
 const { cruzaLimiteVelocidad, coordenadasValidas } = require('../src/rutasViaje');
+const { fotoValida } = require('../src/rutasFotos');
 
 let url;
 let tokenConductor;
@@ -117,6 +118,67 @@ test('US-03: una aceleración repentina del acelerómetro crea incidente y alert
   await lecturaDe(rec, { velocidad: 45, aceleracion: 5 });
   assert.equal(arranques().length, 1);
   assert.equal(arranques()[0].nivel_riesgo, 'medio');
+});
+
+const FOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==';
+
+test('US-05: la frenada con foto del celular guarda la foto en el incidente y avisa que la trae', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  const socket = io(url, { transports: ['websocket'] });
+  try {
+    await once(socket, 'connect');
+    socket.emit('registrar_conductor', tokenConductor);
+    await once(socket, 'registrado');
+    const llega = once(socket, 'alerta');
+    assert.equal((await lecturaDe(rec, { velocidad: 42, aceleracion: -7, lat: 7.91, lng: -72.5, imagen: FOTO })).status, 201);
+    const [alerta] = await llega;
+    assert.equal(alerta.con_foto, true);
+    const incidente = fake.tablas.incidentes.find((i) => i.id === alerta.incidente_id);
+    assert.equal(incidente.imagen_url, FOTO);
+  } finally {
+    socket.disconnect();
+  }
+
+  // Una «foto» que no es imagen no se guarda, pero la lectura y el incidente sí.
+  const antes = fake.tablas.incidentes.length;
+  assert.equal((await lecturaDe(rec, { velocidad: 40, aceleracion: -7, imagen: 'javascript:alert(1)' })).status, 201);
+  assert.equal(fake.tablas.incidentes.length, antes + 1);
+  assert.equal(fake.tablas.incidentes.at(-1).imagen_url, null);
+});
+
+test('US-05: lista de emergencias con foto y foto de cada una, con los permisos del historial', async () => {
+  // Foto de un incidente de OTRO conductor: Carla no debe verla.
+  const ajeno = await fake.incidentes.create({ data: { recorrido_id: OTRO_REC, tipo: 'frenada_brusca', nivel_riesgo: 'alto', imagen_url: FOTO } });
+
+  const lista = await pedir(url, '/incidentes/fotos', { token: tokenConductor });
+  assert.equal(lista.status, 200);
+  assert.ok(lista.json.length >= 1);
+  assert.ok(lista.json.every((i) => i.id !== ajeno.id), 'no ve fotos de otros conductores');
+  assert.equal(lista.json[0].conductor, 'Carla Conductora');
+  assert.equal(lista.json[0].imagen_url, undefined, 'la lista no trae la imagen');
+
+  const propia = await pedir(url, `/incidentes/${lista.json[0].id}/foto`, { token: tokenConductor });
+  assert.equal(propia.status, 200);
+  assert.equal(propia.json.imagen, FOTO);
+  assert.equal((await pedir(url, `/incidentes/${ajeno.id}/foto`, { token: tokenConductor })).status, 403);
+
+  // El supervisor sin flota asignada ve las de toda la flota.
+  const sara = (await pedir(url, '/login', { metodo: 'POST', cuerpo: { correo: 'sara@test.co', contrasena: 'Clave123!' } })).json.token;
+  const deSara = await pedir(url, '/incidentes/fotos', { token: sara });
+  assert.ok(deSara.json.some((i) => i.id === ajeno.id));
+  assert.equal((await pedir(url, `/incidentes/${ajeno.id}/foto`, { token: sara })).status, 200);
+
+  assert.equal((await pedir(url, '/incidentes/fotos')).status, 401);
+  assert.equal((await pedir(url, '/incidentes/no-es-uuid/foto', { token: sara })).status, 400);
+});
+
+test('US-05: fotoValida acepta imágenes en base64 y rechaza lo demás', () => {
+  assert.equal(fotoValida(FOTO), FOTO);
+  assert.equal(fotoValida('data:image/png;base64,AAA'), 'data:image/png;base64,AAA');
+  assert.equal(fotoValida('data:text/html;base64,AAA'), null);
+  assert.equal(fotoValida('https://ejemplo.com/foto.jpg'), null);
+  assert.equal(fotoValida(42), null);
+  assert.equal(fotoValida(`data:image/jpeg;base64,${'A'.repeat(2_000_001)}`), null);
 });
 
 test('finalizar cierra el recorrido y el siguiente viaje es uno nuevo', async () => {

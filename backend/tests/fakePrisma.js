@@ -32,6 +32,7 @@ function cumple(valor, condicion) {
   if (condicion !== null && typeof condicion === 'object' && !(condicion instanceof Date)) {
     if ('in' in condicion && !condicion.in.includes(valor)) return false;
     const hay = valor !== null && valor !== undefined;
+    if ('not' in condicion && (condicion.not === null ? !hay : valor === condicion.not)) return false;
     if ('gt' in condicion && !(hay && valor > condicion.gt)) return false;
     if ('gte' in condicion && !(hay && valor >= condicion.gte)) return false;
     if ('lt' in condicion && !(hay && valor < condicion.lt)) return false;

@@ -40,7 +40,7 @@ export const PESTANAS = [
   { id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', roles: MONITOREO, titulo: 'Panel de seguridad de flota', sub: 'Vista general en vivo de la operación.' },
   // Asistente IA: cada rol ve sus datos (conductor: sus viajes; supervisor/gerente: su flota; admin: todas).
   { id: 'asistente', etiqueta: 'Asistente IA', icono: 'ia', roles: MONITOREO, titulo: 'Asistente IA', sub: 'Resumen de la flota y preguntas a la inteligencia artificial sobre los datos.' },
-  { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Seguimiento del conductor y registro del incidente con su imagen.' },
+  { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Fotos que toma el celular del conductor en cada frenada o aceleración brusca, y registro manual con imagen.' },
   // El mapa de incidentes de la flota es para quien supervisa; el conductor ve su ruta en «Mi viaje».
   { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: TODOS, titulo: 'Mapa de incidentes', sub: 'Dónde ocurrieron los accidentes y los posibles accidentes, por nivel de riesgo.' },
   { id: 'alertas', etiqueta: 'Alertas', icono: 'alerta', roles: MONITOREO, titulo: 'Alertas y notificaciones', sub: 'Alertas en vivo de la flota y notificaciones de eventos críticos.' },

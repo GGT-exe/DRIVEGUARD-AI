@@ -29,10 +29,12 @@ El menú de la izquierda muestra solo lo que tu rol puede usar. Si escribes en l
 Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y las alertas de esa flota.
 
 ### Cámara
+**Fotos de emergencia de la flota (arriba).** Durante «Mi viaje», el celular del conductor toma una foto sola con la cámara trasera en cada frenada brusca o aceleración repentina (ver *Mi viaje*). Aquí aparecen en cuanto llegan, sin recargar la página, con el conductor, el tipo de evento, la gravedad y la hora; las que llegaron mientras tenías la pantalla abierta se marcan en rojo. Toca una para verla en grande. Cada usuario ve las mismas fotos que en el historial: el conductor solo las suyas y quien tiene flota asignada solo las de su flota.
+
+**Registro manual con la cámara de este equipo (abajo).** Pulsa **Usar la cámara de este equipo** (la cámara ya no se enciende sola al abrir la pestaña):
 1. Permite el acceso a la cámara cuando el navegador lo pida. Si lo negaste, la pantalla lo explica y cómo corregirlo.
 2. Elige el **recorrido** al que pertenece el evento. Con recorrido, el incidente queda ligado a él (aparece en el mapa), se avisa en tiempo real a los supervisores y se evalúan las notificaciones críticas. Sin recorrido solo se guarda.
 3. Elige el tipo de evento y el nivel de riesgo, y pulsa **Registrar incidente y alertar**. Si no capturaste una imagen, se toma una del fotograma actual.
-4. Esta pantalla **no detecta accidentes por sí sola**: la persona que monitorea los registra.
 
 ### Mapa de incidentes
 Muestra la ruta de los 10 recorridos más recientes (azul), la posición de los que siguen en curso y cada incidente como un punto por riesgo (verde leve, naranja moderado, rojo grave). Filtra por recorrido y por riesgo; debajo hay la lista con las coordenadas. Un incidente sin puntos GPS no se puede ubicar y se avisa cuántos son.
@@ -56,6 +58,8 @@ Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registr
 Abre el dashboard **con https** en el celular y entra como conductor: al permitir la ubicación ves «Estás en: calle, barrio, ciudad» y tu punto en el mapa. Pulsa **Iniciar viaje** (en iPhone permite también el sensor de movimiento). El GPS da la ruta y la velocidad; el **acelerómetro** detecta frenadas bruscas y aceleraciones repentinas (US-02 y US-03). Las alertas de frenada, aceleración y exceso de velocidad aparecen en grande y el teléfono vibra. Mantén la pantalla abierta durante el viaje y pulsa **Finalizar viaje** al terminar. Guía completa: `docs/GUIA-PRUEBAS-CELULAR.md`.
 
 Durante el viaje, cada frenada brusca, aceleración repentina o exceso de velocidad queda **marcado en el mapa** en el punto donde ocurrió (verde leve, naranja moderado, rojo grave). Si cambias de aplicación o el celular recarga la página, al volver el viaje **se retoma solo** con la ruta y las marcas guardadas; el tramo en que la pantalla estuvo fuera no queda registrado (limitación de los navegadores). El GPS se filtra: las lecturas con más de 50 m de error no se usan y la ruta se suaviza.
+
+**Foto automática (US-05).** Al pulsar **Iniciar viaje** el navegador pide también la **cámara** → **Permitir**. La cámara trasera queda encendida durante el viaje, con una vista previa pequeña marcada «REC» para que el conductor sepa que está activa. **No graba video:** en cada frenada brusca o aceleración repentina toma **una foto** del momento y la envía con el evento; la alerta dice «(con foto)», la última foto se ve junto a la vista previa y el supervisor la recibe al instante en la pestaña **Cámara**. Pon el celular en un soporte con la cámara trasera mirando hacia la vía. Si no se da el permiso o no hay cámara, el viaje sigue igual, sin fotos, y aparece **Activar cámara** para intentarlo de nuevo. Al **Finalizar viaje** la cámara se apaga.
 
 ### Asistente IA (todos los roles)
 A la izquierda, el **resumen de los últimos 30 días**: recorridos, eventos, nivel de seguridad promedio, tendencia de esta semana frente a la anterior, eventos por tipo, conductores con más riesgo y la hora con más eventos. A la derecha, un **chat** para preguntarle a la IA en lenguaje normal («¿Quién es el conductor con más riesgo?», «¿Esta semana vamos mejor o peor?», «¿Qué recomiendas?»), con preguntas sugeridas. El administrador ve todas las flotas; supervisor y gerente, su flota; el conductor, solo sus viajes. Responde Gemini cuando está configurado (`GEMINI_API_KEY` en Render) y, si no, el asistente responde con los mismos datos («Calculado con los datos de la flota»). A Gemini solo se le envía el resumen (nombres y conteos), nunca correos, contraseñas ni ubicaciones.
@@ -90,7 +94,10 @@ Base: `https://driveguard-ai-1yop.onrender.com`. Autenticación: cabecera `Autho
 | `GET /conductores`, `GET /vehiculos/tipos` | sesión | Catálogos |
 | `GET /recorridos?pagina&limite` | sesión | Recorridos paginados |
 | `POST /lecturas` | dispositivo | Registra lectura; puede crear incidente y notificaciones |
-| `POST /incidentes` `{imagen, tipo, nivel_riesgo, recorrido_id?}` | cámara | Crea el incidente; con `recorrido_id` lo liga al recorrido, avisa por Socket.io y evalúa notificaciones |
+| `POST /incidentes` `{imagen, tipo, nivel_riesgo, recorrido_id?}` | cámara | Crea el incidente; con `recorrido_id` lo liga al recorrido, avisa por Socket.io y evalúa notificaciones. `imagen` debe ser `data:image/jpeg\|png\|webp;base64,…` de hasta 1,5 MB |
+| `POST /lecturas` `{…, imagen?}` | conductor (celular) | US-05: si la lectura es una frenada o aceleración brusca, la foto opcional se guarda en ese incidente y la alerta lleva `incidente_id` y `con_foto: true`. Una foto no válida se ignora y la lectura se guarda igual |
+| `GET /incidentes/fotos?limite=20` | todos (según su alcance) | Emergencias con foto, de la más reciente a la más antigua: tipo, riesgo, fecha y conductor, sin la imagen |
+| `GET /incidentes/:id/foto` | todos (según su alcance) | `{ id, imagen }`; 403 si el incidente es de otro conductor o de otra flota |
 | `POST /gps`, `GET /recorridos/:id/gps` | dispositivo / sesión | Puntos GPS |
 | `GET /recorridos/:id/nivel-seguridad` | sesión | `{total_lecturas, excesos_velocidad, frenadas_bruscas, total_incidentes, nivel_seguridad}` |
 | `GET /recorridos/:id/incidentes-mapa` | sesión | Incidentes con coordenadas |

@@ -32,6 +32,7 @@ const { normalizarRol } = require('./middlewareRol');
 const { opcionesOrigen } = require('./origenes');                                // CORS
 const { crearRutasRecuperacion } = require('./rutasRecuperacion');             // recuperar contraseña
 const { crearRutasAsistente } = require('./asistenteIa');                       // Asistente IA
+const { crearRutasFotos, fotoValida } = require('./rutasFotos');                 // US-05: fotos de emergencia del celular
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -263,6 +264,9 @@ app.use(crearRutasFlotas({ prisma, verificarToken, verificarRol }));
 // US-35 — API para sistemas externos (clave por cliente, límite de uso y webhooks)
 app.use(crearRutasIntegracion({ prisma, verificarToken, verificarRol }));
 
+// US-05 — fotos de emergencia tomadas por el celular del conductor (lista y foto de cada incidente)
+app.use(crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerConductorUsuario }));
+
 // Lista los umbrales configurables para cualquier usuario autenticado.
 app.get('/configuracion', verificarToken, async (req, res) => {
   try {
@@ -370,6 +374,9 @@ app.post('/incidentes', limiteSimulador, verificarTokenOClave, async (req, res) 
     if (recorrido_id && !esUuid(recorrido_id)) {
       return res.status(400).json({ error: 'recorrido_id no es un UUID válido' });
     }
+    if (imagen !== undefined && imagen !== null && !fotoValida(imagen)) {
+      return res.status(400).json({ error: 'imagen debe ser una foto JPEG, PNG o WEBP en base64 (data:image/...) de hasta 1,5 MB' });
+    }
 
     const nuevoIncidente = await prisma.incidentes.create({
       data: {
@@ -394,6 +401,9 @@ app.post('/incidentes', limiteSimulador, verificarTokenOClave, async (req, res) 
             tipo: nuevoIncidente.tipo,
             severidad,
             mensaje: `Incidente registrado por cámara: ${nuevoIncidente.tipo}`,
+            recorrido_id,
+            incidente_id: nuevoIncidente.id,
+            con_foto: Boolean(nuevoIncidente.imagen_url),
           });
         } catch (error) {
           manejarError(error, 'emitirAlerta /incidentes', { recorrido_id });
@@ -416,8 +426,12 @@ app.post('/incidentes', limiteSimulador, verificarTokenOClave, async (req, res) 
 // H26 #8: los umbrales se leen de la pantalla «Umbrales» (configuraciones_umbral).
 app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) => {
   try {
-    const { velocidad, aceleracion, recorrido_id, lat, lng } = req.body;
+    const { velocidad, aceleracion, recorrido_id, lat, lng, imagen } = req.body;
     let { conductor_id } = req.body;
+    // US-05: foto que tomó el celular en el momento del evento (opcional). Si no es una
+    // imagen válida, la lectura se guarda igual, sin foto.
+    const foto = imagen ? fotoValida(imagen) : null;
+    if (imagen && !foto) logger.warn('[lecturas] Se ignoró una foto que no es una imagen válida o es demasiado grande');
 
     // Modo conductor desde el celular: solo puede escribir en sus propios recorridos,
     // y el conductor que recibe la alerta sale del token (no de lo que envíe el cliente).
@@ -495,10 +509,11 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
             tipo: tipo,
             nivel_riesgo: nivelRiesgo,
             fecha: fecha,
+            ...(foto ? { imagen_url: foto } : {}),
           },
         });
 
-        console.log('⚠️  Incidente detectado y guardado:', nuevoIncidente);
+        console.log('⚠️  Incidente detectado y guardado:', { ...nuevoIncidente, imagen_url: foto ? '(foto)' : null });
         huboEventoRiesgo = true;
 
         // Historia 11 — avisar al conductor en tiempo real por Socket.io.
@@ -506,8 +521,10 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
           emitirAlerta(conductor_id, {
             tipo: tipo,
             severidad: nivelRiesgo === 'alto' ? SEVERIDAD.GRAVE : nivelRiesgo === 'medio' ? SEVERIDAD.MODERADA : SEVERIDAD.LEVE,
-            mensaje: 'Frenada brusca detectada',
+            mensaje: foto ? 'Frenada brusca detectada (con foto)' : 'Frenada brusca detectada',
             recorrido_id,
+            incidente_id: nuevoIncidente.id,
+            con_foto: Boolean(foto),
             ...(ubicacion || {}),
           });
         }
@@ -517,16 +534,21 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
     // US-03 — aceleración repentina (el celular la detecta con el acelerómetro).
     const nivelArranque = recorrido_id ? clasificarAceleracion(aceleracion, umbrales) : null;
     if (nivelArranque) {
-      await prisma.incidentes.create({
-        data: { recorrido_id, tipo: 'aceleracion_repentina', nivel_riesgo: nivelArranque, fecha: new Date() },
+      const incidenteArranque = await prisma.incidentes.create({
+        data: {
+          recorrido_id, tipo: 'aceleracion_repentina', nivel_riesgo: nivelArranque, fecha: new Date(),
+          ...(foto ? { imagen_url: foto } : {}),
+        },
       });
       huboEventoRiesgo = true;
       if (conductor_id) {
         emitirAlerta(conductor_id, {
           tipo: 'aceleracion_repentina',
           severidad: nivelArranque === 'alto' ? SEVERIDAD.GRAVE : nivelArranque === 'medio' ? SEVERIDAD.MODERADA : SEVERIDAD.LEVE,
-          mensaje: 'Aceleración repentina detectada',
+          mensaje: foto ? 'Aceleración repentina detectada (con foto)' : 'Aceleración repentina detectada',
           recorrido_id,
+          incidente_id: incidenteArranque.id,
+          con_foto: Boolean(foto),
           ...(ubicacion || {}),
         });
       }
