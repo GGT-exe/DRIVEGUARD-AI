@@ -5,7 +5,7 @@ import { useCarga } from '../useCarga'
 
 // Monitoreo por cámara (US-05).
 //  1. Fotos de emergencia: el celular del conductor («Mi viaje») toma una foto sola en
-//     cada frenada o aceleración brusca. Aquí aparecen en cuanto llegan, con el conductor,
+//     cada frenada, aceleración repentina o exceso de velocidad. Aquí aparecen en cuanto llegan, con el conductor,
 //     el tipo de evento y la hora; al tocar una se ve en grande.
 //  2. Registro manual: quien monitorea puede usar la cámara de su equipo para registrar
 //     un incidente con su imagen. Si se elige un recorrido, el servidor lo liga (aparece en
@@ -52,7 +52,7 @@ function FotosEmergencia() {
       {lista.error && <div className="errorbox" role="alert" style={{ margin: 14 }}>{lista.error}</div>}
       {!lista.error && fotos.length === 0 && (
         <div className="empty">
-          {lista.cargando ? 'Cargando…' : 'Todavía no hay fotos. El celular del conductor toma una sola en cada frenada o aceleración brusca durante «Mi viaje».'}
+          {lista.cargando ? 'Cargando…' : 'Todavía no hay fotos. El celular del conductor toma una sola en cada frenada, aceleración repentina o exceso de velocidad durante «Mi viaje».'}
         </div>
       )}
       {fotos.length > 0 && (
@@ -300,7 +300,7 @@ function RegistroManual() {
 
         <p className="field-hint">
           Este registro lo hace quien monitorea. Las fotos automáticas llegan arriba, desde el celular del conductor,
-          en cada frenada o aceleración brusca.
+          en cada frenada, aceleración repentina o exceso de velocidad.
         </p>
       </div>
     </div>

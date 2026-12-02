@@ -7,3 +7,5 @@ venv/
 .venv/
 dist/
 build/
+# Firmas escaneadas: no se suben al repositorio
+firmas/

@@ -12,7 +12,7 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 | Velocidad y ruta | GPS, cada segundo | Geolocalización del navegador |
 | Frenada brusca / aceleración repentina | **Acelerómetro** del teléfono; el GPS confirma si la velocidad bajó (frenada) o subió (arranque) | Sensor de movimiento del navegador (DeviceMotion) |
 | Exceso de velocidad | Velocidad del GPS contra el límite configurado | — |
-| Foto de la emergencia (US-05) | **Cámara trasera** del teléfono: una foto en el momento de cada frenada o aceleración brusca | Cámara del navegador (getUserMedia) |
+| Foto de la emergencia (US-05) | **Cámara trasera** del teléfono: se enciende un instante y toma una foto en cada frenada, aceleración repentina o exceso de velocidad | Cámara del navegador (getUserMedia) |
 
 - **«Mi viaje» (rol conductor):** al abrir la pantalla ya muestra **«Estás en: calle, barrio, ciudad»** y el punto
   azul «Estás aquí» en el mapa. Al pulsar **Iniciar viaje** envía velocidad, ubicación y eventos al servidor.
@@ -28,7 +28,7 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 - **Botón «Probar alerta»:** simula una frenada brusca para probar sin conducir de forma peligrosa.
 - **Eventos marcados en el mapa:** cada frenada brusca, aceleración repentina o exceso de velocidad queda como un punto de color en el lugar donde ocurrió (verde leve, naranja moderado, rojo grave).
 - **El viaje no se pierde:** si se cambia de pestaña o el celular recarga la página, al volver el viaje se retoma solo con la ruta y las marcas guardadas. El tramo en que la pantalla estuvo fuera no se registra (ningún navegador lo permite).
-- **GPS filtrado:** se descartan las lecturas con más de 50 m de error y los saltos imposibles (más de 200 km/h), la ruta se suaviza con un filtro de Kalman y se ignora el «temblor» con el vehículo quieto.
+- **GPS filtrado:** se descartan las lecturas con más de 50 m de error y los saltos imposibles (más de 200 km/h), la ruta se suaviza con un filtro de Kalman y se ignora el «temblor» con el vehículo quieto. Además, la ruta se **ajusta a las calles** con OSRM (OpenStreetMap), para que no pase por encima de edificios.
 - **Una frenada, una alerta:** entre dos eventos se esperan 10 segundos (en la prueba real del 27/11 una frenada larga contó dos veces).
 - **Mis viajes (conductor):** sus viajes con la ruta, los eventos, la distancia, la duración y el nivel de seguridad.
 - **Roles:** el conductor no ve el Mapa de incidentes de la flota; quien se registra desde el login queda como conductor y los demás roles los crea un administrador.
@@ -83,10 +83,10 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 1. Abre la dirección https del paso 1.2 en **Chrome (Android)** o **Safari (iPhone)** y entra con la cuenta de conductor. Se abre **Mi viaje**.
 2. El navegador pregunta por la ubicación → **Permitir**. Sin iniciar nada, debe aparecer **«Estás en: …, Ocaña»** y el punto azul en tu posición real.
 3. Pulsa **Iniciar viaje**. El navegador pregunta por la **cámara** → **Permitir**. En iPhone aparece otra pregunta por el **sensor de movimiento** → **Permitir**.
-4. Revisa la línea **Sensores**: debe decir **«Acelerómetro + GPS»**. Suben las **lecturas enviadas** y la precisión del GPS (ideal < 30 m). La línea **Cámara** debe decir **«Activa»**, con una vista previa pequeña marcada «REC» que muestra lo que ve la cámara trasera.
+4. Revisa la línea **Sensores**: debe decir **«Acelerómetro + GPS»**. Suben las **lecturas enviadas** y la precisión del GPS (ideal < 30 m). La línea **Cámara** debe decir **«Lista»**: la cámara queda apagada y solo se enciende un instante para la foto de cada evento (así el celular no se calienta).
 5. Pon el teléfono **fijo en un soporte** y ve en un vehículo **como pasajero** (que conduzca otra persona): el mapa te sigue y dibuja la ruta en verde. «Fuerza» muestra en vivo lo que mide el acelerómetro.
 6. **Frenada real (segura):** a baja velocidad (20–30 km/h), en una calle sin tráfico, que el conductor frene con firmeza. Debe aparecer **una** alerta «Frenada brusca» y sumar 1 en «evento(s)». Pasar por un hueco **no** debe generar alerta.
-7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: aparece en rojo «Frenada brusca (con foto)», el teléfono vibra, junto a la vista previa aparece la foto tomada y la línea Cámara suma «1 foto(s) enviada(s) al supervisor».
+7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: la línea Cámara dice un momento «Tomando la foto…», aparece en rojo «Frenada brusca (con foto)», el teléfono vibra, se ve en pequeño la foto tomada y la línea Cámara suma «1 foto(s) enviada(s) al supervisor». Con el límite en 10 km/h (paso 1.5), al pasarlo también llega «Exceso de velocidad … (con foto)».
    - **Foto en el computador:** con otra persona conectada como supervisor o administrador en la pestaña **Cámara**, la foto aparece arriba, en «Fotos de emergencia de la flota», marcada en rojo como nueva y sin recargar. Al tocarla se ve en grande.
 8. Con el límite en 10 km/h (paso 1.5) debe aparecer «Exceso de velocidad» al pasar de 10 km/h.
 9. Pulsa **Finalizar viaje** al terminar.
@@ -96,7 +96,7 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 
 > Nunca hagas maniobras bruscas para probar: usa el botón **Probar alerta** o una frenada firme a baja velocidad en una vía sin tráfico, siempre con otra persona al volante.
 
-**Importante:** deja la pantalla de Mi viaje abierta. Si bloqueas el teléfono o cambias de aplicación, el navegador deja de enviar la ubicación (es una limitación de los navegadores). El viaje no se pierde: al volver, o si el celular recarga la página, se retoma solo con la ruta y las marcas guardadas; solo falta el tramo en que la pantalla estuvo fuera.
+**Importante:** deja la pantalla de Mi viaje abierta. Si bloqueas el teléfono o cambias de aplicación, el navegador deja de enviar la ubicación (es una limitación de todos los navegadores: una página web no puede usar el GPS ni los sensores cuando no está en pantalla; solo una aplicación instalada en el celular puede hacerlo). El viaje no se pierde: al volver, o si el celular recarga la página, se retoma solo con la ruta y las marcas guardadas; solo falta el tramo en que la pantalla estuvo fuera.
 
 ## 3. Prueba en el computador (supervisor / administrador)
 

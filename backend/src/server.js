@@ -475,15 +475,21 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
     // (no en cada lectura mientras sigue por encima).
     if (recorrido_id && cruzaLimiteVelocidad(recorrido_id, velocidad, umbrales.LIMITE_VELOCIDAD)) {
       const nivelRiesgo = velocidad >= umbrales.LIMITE_VELOCIDAD + 20 ? 'alto' : 'medio';
-      await prisma.incidentes.create({
-        data: { recorrido_id, tipo: 'exceso_velocidad', nivel_riesgo: nivelRiesgo, fecha: new Date() },
+      // US-05: el celular también toma la foto al pasar el límite.
+      const incidenteExceso = await prisma.incidentes.create({
+        data: {
+          recorrido_id, tipo: 'exceso_velocidad', nivel_riesgo: nivelRiesgo, fecha: new Date(),
+          ...(foto ? { imagen_url: foto } : {}),
+        },
       });
       if (conductor_id) {
         emitirAlerta(conductor_id, {
           tipo: 'exceso_velocidad',
           severidad: nivelRiesgo === 'alto' ? SEVERIDAD.GRAVE : SEVERIDAD.MODERADA,
-          mensaje: `Exceso de velocidad: ${Math.round(velocidad)} km/h (límite ${umbrales.LIMITE_VELOCIDAD})`,
+          mensaje: `Exceso de velocidad: ${Math.round(velocidad)} km/h (límite ${umbrales.LIMITE_VELOCIDAD})${foto ? ' (con foto)' : ''}`,
           recorrido_id,
+          incidente_id: incidenteExceso.id,
+          con_foto: Boolean(foto),
           ...(ubicacion || {}),
         });
       }

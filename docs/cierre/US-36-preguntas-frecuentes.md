@@ -29,10 +29,16 @@ Cuando el nivel de seguridad de un recorrido cae bajo el umbral (por defecto 50)
 El administrador puede bajar la sensibilidad en *Umbrales* (por ejemplo, frenada brusca desde −3,5 en vez de −3).
 
 **¿La cámara del celular graba video?**
-No. Durante «Mi viaje» la cámara trasera queda encendida, con una vista pequeña marcada «REC», y solo toma **una foto** en el momento de una frenada o aceleración brusca. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
+No, y tampoco queda encendida (eso calentaba el celular). Durante «Mi viaje» la cámara trasera solo se enciende un instante cuando ocurre un evento —frenada brusca, aceleración repentina o exceso de velocidad—, toma **una foto** y se apaga. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
 
 **¿Por qué el Asistente IA a veces dice «Calculado con los datos de la flota»?**
 Porque esa vez no respondió Gemini (cupo gratuito agotado, demora o sin clave configurada) y el sistema respondió con los mismos datos. La respuesta es correcta, pero más corta. Cuando responde la IA, debajo dice «IA (Gemini)».
+
+**¿Por qué el viaje deja de registrarse si salgo del navegador?**
+Porque ningún navegador deja que una página web use el GPS, el acelerómetro o la cámara cuando no está en pantalla (el celular la pausa para ahorrar batería). Deja «Mi viaje» abierta con la pantalla encendida (la app evita que se apague sola). Si sales, el viaje no se pierde: al volver se retoma, pero el tramo en que estuviste fuera no queda registrado. Registrar con la pantalla apagada solo es posible con una aplicación instalada en el celular.
+
+**¿Por qué la ruta a veces pasaba por encima de los edificios?**
+Porque el GPS del celular tiene un margen de error de 5 a 50 m y los puntos se unían en línea recta. Ahora la ruta se ajusta a las calles con OpenStreetMap (OSRM). Si ese servicio no responde, se ve la ruta tal como la midió el GPS.
 
 **¿Las alertas de otra flota me pueden llegar?**
 No. Cada usuario con flota asignada solo recibe las alertas de su flota.

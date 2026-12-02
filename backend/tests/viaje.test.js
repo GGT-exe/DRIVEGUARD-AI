@@ -146,6 +146,15 @@ test('US-05: la frenada con foto del celular guarda la foto en el incidente y av
   assert.equal(fake.tablas.incidentes.at(-1).imagen_url, null);
 });
 
+test('US-05: el exceso de velocidad con foto del celular también la guarda en su incidente', async () => {
+  const rec = (await pedir(url, '/viajes/actual', { token: tokenConductor })).json.recorrido.id;
+  await lecturaDe(rec, { velocidad: 50, aceleracion: 0 }); // por debajo del límite
+  assert.equal((await lecturaDe(rec, { velocidad: 112, aceleracion: 0, imagen: FOTO })).status, 201);
+  const exceso = fake.tablas.incidentes.filter((i) => i.recorrido_id === rec && i.tipo === 'exceso_velocidad').at(-1);
+  assert.equal(exceso.imagen_url, FOTO);
+  assert.equal(exceso.nivel_riesgo, 'alto');
+});
+
 test('US-05: lista de emergencias con foto y foto de cada una, con los permisos del historial', async () => {
   // Foto de un incidente de OTRO conductor: Carla no debe verla.
   const ajeno = await fake.incidentes.create({ data: { recorrido_id: OTRO_REC, tipo: 'frenada_brusca', nivel_riesgo: 'alto', imagen_url: FOTO } });

@@ -3,6 +3,7 @@ import { etiquetaTipo, formatearFechaHora, leerJson } from '../datos'
 import { useCarga } from '../useCarga'
 import MapaIncidentes from '../MapaIncidentes'
 import { distanciaRutaKm } from '../filtroGps'
+import { ajustarACalles } from '../ajusteCalles'
 
 // «Mis viajes» — el conductor ve sus viajes guardados: la ruta completa en el mapa,
 // dónde ocurrió cada frenada o exceso, la distancia, la duración y su nivel de seguridad.
@@ -46,7 +47,14 @@ export default function VistaMisViajes() {
         recorrido_id: seleccionado,
       }))
       const km = distanciaRutaKm((Array.isArray(gps) ? gps : []).map((p) => ({ lat: Number(p.lat), lng: Number(p.lng), timestamp: p.timestamp })))
-      setDetalle({ id: seleccionado, datos: [{ recorrido: { id: seleccionado, ...viaje }, ruta, incidentes: inc }], nivel, km, error: '' })
+      setDetalle({ id: seleccionado, datos: [{ recorrido: { id: seleccionado, ...viaje }, ruta, incidentes: inc }], nivel, km, error: '', calles: 'ajustando' })
+      // Primero se ve la ruta del GPS; cuando OSRM responde, se cambia por la ruta por las calles.
+      ajustarACalles(ruta).then(({ puntos, ajustada }) => {
+        if (!vigente) return
+        setDetalle((d) => (d.id === seleccionado && d.datos
+          ? { ...d, datos: [{ ...d.datos[0], ruta: ajustada ? puntos : d.datos[0].ruta }], calles: ajustada ? 'ajustada' : 'sin_ajuste' }
+          : d))
+      })
     }).catch((e) => { if (vigente) setDetalle({ id: seleccionado, datos: null, nivel: null, error: e.message }) })
     return () => { vigente = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,6 +112,13 @@ export default function VistaMisViajes() {
             ? <MapaIncidentes datos={detalle.datos} recorridoId={seleccionado} alto={420} />
             : <div className="empty">Cargando el recorrido…</div>}
         </div>
+        {cargado && ruta.length > 1 && (
+          <p className="field-hint" style={{ marginTop: 8 }}>
+            {detalle.calles === 'ajustando' ? 'Ajustando la ruta a las calles…'
+              : detalle.calles === 'ajustada' ? 'Ruta ajustada a las calles (OpenStreetMap).'
+                : 'Ruta tal como la midió el GPS (no se pudo ajustar a las calles).'}
+          </p>
+        )}
         {cargado && ruta.length === 0 && (
           <p className="field-hint" style={{ marginTop: 8 }}>Este viaje no tiene puntos GPS guardados (por ejemplo, si la ubicación estaba desactivada).</p>
         )}
