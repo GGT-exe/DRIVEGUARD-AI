@@ -2,10 +2,14 @@
 // Historia 21 — envío por correo de las notificaciones críticas a los gerentes
 // y administradores activos.
 //
-// Variables de entorno (configurarlas en Render → Environment):
-//   SMTP_HOST, SMTP_PORT (587 por defecto), SMTP_SECURE ("true" para el puerto 465),
-//   SMTP_USER, SMTP_PASS, SMTP_FROM (opcional), DASHBOARD_URL (opcional)
-// Si SMTP_HOST no está definido, NO se envía nada: solo se avisa en el log
+// Dos formas de enviar (configurarlas en Render → Environment):
+//   1. Brevo por HTTPS (la que se usa en Render): BREVO_API_KEY y CORREO_REMITENTE (el correo
+//      verificado en Brevo como remitente). Desde el 26/09/2025 el plan gratuito de Render
+//      bloquea los puertos de correo (25, 465 y 587), así que SMTP no sale desde Render gratis.
+//   2. SMTP (para el computador o un plan pago): SMTP_HOST, SMTP_PORT (587 por defecto),
+//      SMTP_SECURE ("true" para el puerto 465), SMTP_USER, SMTP_PASS, SMTP_FROM (opcional).
+//   DASHBOARD_URL (opcional): enlace al dashboard dentro del correo.
+// Si no hay ninguna configurada, NO se envía nada: solo se avisa en el log
 // (la notificación igual queda guardada y llega al dashboard).
 
 const nodemailer = require('nodemailer');
@@ -13,10 +17,52 @@ const logger = require('./logger');
 const { normalizarRol } = require('./middlewareRol');
 
 const ROLES_DESTINATARIOS = ['gerente', 'administrador'];
+const URL_BREVO = 'https://api.brevo.com/v3/smtp/email';
 
 let transporteCache;
 
+// «Nombre <correo@x.co>» o «correo@x.co» → { name?, email }
+function direccion(texto) {
+  const m = String(texto || '').match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  return m ? { ...(m[1] ? { name: m[1].replace(/^"|"$/g, '') } : {}), email: m[2].trim() } : { email: String(texto).trim() };
+}
+
+/**
+ * Transporte con la misma interfaz que nodemailer (sendMail) que envía por la API HTTPS de Brevo.
+ * Acepta from, to (texto separado por comas o lista), subject, text, html y attachments
+ * ({ filename, content: Buffer }).
+ */
+function crearTransporteBrevo(apiKey, { fetchImpl = fetch, remitente = process.env.CORREO_REMITENTE } = {}) {
+  return {
+    async sendMail({ from, to, subject, text, html, attachments }) {
+      const destinatarios = (Array.isArray(to) ? to : String(to || '').split(','))
+        .map((d) => d.trim()).filter(Boolean).map(direccion);
+      const cuerpo = {
+        sender: { name: 'DriveGuard AI', ...direccion(remitente || from) },
+        to: destinatarios,
+        subject,
+        ...(text ? { textContent: text } : {}),
+        ...(html ? { htmlContent: html } : {}),
+        ...(attachments?.length
+          ? { attachment: attachments.map((a) => ({ name: a.filename, content: Buffer.from(a.content).toString('base64') })) }
+          : {}),
+      };
+      const r = await fetchImpl(URL_BREVO, {
+        method: 'POST',
+        headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(cuerpo),
+      });
+      if (!r.ok) {
+        const detalle = typeof r.text === 'function' ? await r.text().catch(() => '') : '';
+        throw new Error(`Brevo respondió ${r.status}: ${detalle.slice(0, 200)}`);
+      }
+      return typeof r.json === 'function' ? r.json().catch(() => ({})) : {};
+    },
+  };
+}
+
 function crearTransporte() {
+  if (process.env.BREVO_API_KEY) return crearTransporteBrevo(process.env.BREVO_API_KEY);
   if (!process.env.SMTP_HOST) return null;
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
@@ -52,7 +98,7 @@ async function enviarCorreoNotificacion(prisma, notificacion, { transporte } = {
   try {
     const t = transporte === undefined ? transportePorDefecto() : transporte;
     if (!t) {
-      logger.warn('[correo] SMTP_HOST no está configurado: la notificación no se envió por correo');
+      logger.warn('[correo] El correo no está configurado (BREVO_API_KEY o SMTP_HOST): la notificación no se envió por correo');
       return { enviado: false, motivo: 'smtp_no_configurado' };
     }
 
@@ -77,4 +123,4 @@ async function enviarCorreoNotificacion(prisma, notificacion, { transporte } = {
   }
 }
 
-module.exports = { enviarCorreoNotificacion, obtenerDestinatarios, transportePorDefecto, ROLES_DESTINATARIOS };
+module.exports = { enviarCorreoNotificacion, obtenerDestinatarios, transportePorDefecto, crearTransporteBrevo, ROLES_DESTINATARIOS };

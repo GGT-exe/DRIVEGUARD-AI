@@ -6,7 +6,7 @@
 //   - La respuesta de /solicitar es la misma exista o no la cuenta (nadie puede averiguar qué correos hay).
 //   - El código se guarda cifrado (SHA-256), vence a los 15 minutos, sirve una sola vez
 //     y se bloquea a los 5 intentos fallidos. Pedir uno nuevo anula los anteriores.
-//   - Necesita SMTP configurado (SMTP_HOST, SMTP_USER, SMTP_PASS en Render). Sin SMTP, en
+//   - Necesita el correo configurado (BREVO_API_KEY y CORREO_REMITENTE en Render, o SMTP). Sin correo, en
 //     producción responde 503 y la contraseña la restablece un administrador desde «Usuarios».
 //     Fuera de producción, sin SMTP, el código se devuelve en la respuesta para poder probar.
 

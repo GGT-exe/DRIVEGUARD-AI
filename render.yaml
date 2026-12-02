@@ -42,6 +42,14 @@ services:
       # US-31: reporte automático por correo (lunes 7:00, hora de Colombia)
       - key: REPORTE_AUTOMATICO_CRON
         value: "0 7 * * 1"
+      # Correo por la API HTTPS de Brevo: el plan gratuito de Render bloquea SMTP (puertos 25, 465 y 587)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: CORREO_REMITENTE
+        sync: false
+      - key: DASHBOARD_URL
+        value: https://driveguard-ai-4env.onrender.com
+      # SMTP solo sirve en un plan pago o en el computador
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USER

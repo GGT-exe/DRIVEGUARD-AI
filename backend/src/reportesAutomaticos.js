@@ -208,7 +208,7 @@ async function enviarReporteAutomatico(prisma, { transporte, origen = 'automatic
     resumen = await construirResumenFlota(prisma, { ahora });
     const destinatarios = await destinatariosReporte(prisma);
     if (!transporte) {
-      registro = { estado: 'smtp_no_configurado', destinatarios: destinatarios.join(', '), detalle: 'Falta SMTP_HOST: el reporte se generó pero no se envió' };
+      registro = { estado: 'smtp_no_configurado', destinatarios: destinatarios.join(', '), detalle: 'Falta configurar el correo (BREVO_API_KEY o SMTP_HOST): el reporte se generó pero no se envió' };
     } else if (destinatarios.length === 0) {
       registro = { estado: 'sin_destinatarios', destinatarios: '', detalle: 'Ningún gerente activó "Recibir reportes por correo"' };
     } else {

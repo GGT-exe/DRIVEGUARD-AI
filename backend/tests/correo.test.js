@@ -85,3 +85,24 @@ test('nodemailer (jsonTransport) acepta el mensaje que construimos', async () =>
   const info = await transporte.sendMail({ from: 'a@b.co', to: 'c@d.co', subject: 's', text: 't' });
   assert.ok(JSON.parse(info.message).subject === 's');
 });
+
+test('Brevo: envía por HTTPS con la clave en la cabecera, varios destinatarios y adjuntos en base64', async () => {
+  const { crearTransporteBrevo } = require('../src/correo');
+  let llamada;
+  const fetchImpl = async (url, op) => { llamada = { url, op }; return { ok: true, json: async () => ({ messageId: 'x' }) }; };
+  const t = crearTransporteBrevo('clave-brevo', { fetchImpl, remitente: 'DriveGuard <avisos@ejemplo.co>' });
+  await t.sendMail({ to: 'a@b.co, c@d.co', subject: 'Reporte', text: 'Hola', attachments: [{ filename: 'r.pdf', content: Buffer.from('%PDF') }] });
+  assert.equal(llamada.url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(llamada.op.headers['api-key'], 'clave-brevo');
+  const cuerpo = JSON.parse(llamada.op.body);
+  assert.deepEqual(cuerpo.sender, { name: 'DriveGuard', email: 'avisos@ejemplo.co' });
+  assert.deepEqual(cuerpo.to, [{ email: 'a@b.co' }, { email: 'c@d.co' }]);
+  assert.equal(cuerpo.textContent, 'Hola');
+  assert.deepEqual(cuerpo.attachment, [{ name: 'r.pdf', content: Buffer.from('%PDF').toString('base64') }]);
+});
+
+test('Brevo: un error de la API se lanza con el código para que quede en el log', async () => {
+  const { crearTransporteBrevo } = require('../src/correo');
+  const t = crearTransporteBrevo('mala', { fetchImpl: async () => ({ ok: false, status: 401, text: async () => 'Key not found' }), remitente: 'a@b.co' });
+  await assert.rejects(t.sendMail({ to: 'c@d.co', subject: 's', text: 't' }), /401/);
+});
