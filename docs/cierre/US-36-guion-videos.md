@@ -50,7 +50,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 **Preparación:**
 
 - Un conductor de prueba.
-- Celular con ubicación activada, en un soporte, con la pantalla y la cámara delantera hacia el conductor.
+- Celular con ubicación activada, en un soporte, con la pantalla hacia el conductor y la cámara trasera libre, mirando la vía.
 - Lo graba una persona que **no** va manejando, en un lugar seguro y a baja velocidad.
 
 | Tiempo | En pantalla | Narración |
@@ -60,7 +60,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 | 0:35 | Pulsar Iniciar viaje → aceptar los permisos de ubicación, movimiento y cámara | «Pulsa Iniciar viaje. La primera vez, el navegador te pide permiso para la ubicación, el movimiento y la cámara. Acepta los tres; sin ellos no se pueden detectar los eventos.» |
 | 1:00 | Mapa con la ruta que se dibuja; velocidad en pantalla | «Mientras manejas, la ruta se dibuja sobre las calles y ves tu velocidad. Deja la pantalla encendida y la pestaña abierta.» |
 | 1:20 | Mensaje de la cámara: lista | «La cámara no queda encendida todo el tiempo, para que el celular no se caliente. Solo se enciende un instante cuando pasa algo: una frenada brusca, una aceleración repentina o un exceso de velocidad.» |
-| 1:45 | Una frenada de prueba suave → aparece la alerta | «Cuando ocurre un evento, te sale la alerta en la pantalla, el celular toma una foto con la cámara delantera y la envía con el evento. Así tu supervisor ve qué pasó y por qué.» |
+| 1:45 | Una frenada de prueba suave → aparece la alerta | «Cuando ocurre un evento, te sale la alerta en la pantalla, el celular toma una foto del conductor con la cámara delantera y otra de la vía con la trasera, y las envía juntas con el evento. Así tu supervisor ve qué pasó y por qué.» |
 | 2:15 | Detenerse en un lugar seguro → Finalizar viaje | «Al llegar, pulsa Finalizar viaje. El viaje queda guardado con su ruta, sus eventos y tu nivel de seguridad.» |
 | 2:35 | Pestaña Mis viajes con el viaje recién guardado | «En Mis viajes puedes revisarlo cuando quieras. Y recuerda: nunca manipules el celular mientras manejas.» |
 | 2:50 | Pantalla de Mis viajes | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |

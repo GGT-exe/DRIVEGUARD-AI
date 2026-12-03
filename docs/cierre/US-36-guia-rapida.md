@@ -10,7 +10,7 @@ Una página por rol. Para el detalle de cada pantalla ver el manual `docs/H25-ma
 ## Conductor
 
 1. **Crear la cuenta:** en el login pulsa *Crear una cuenta nueva* (nombre, correo, contraseña). La cuenta queda con rol conductor.
-2. **Mi viaje (en el celular, con https):** permite la ubicación y pulsa **Iniciar viaje**; permite también la cámara y, en iPhone, el sensor de movimiento. Pon el celular en un soporte con la pantalla y la cámara delantera hacia ti y deja la pantalla abierta. Cada frenada, aceleración o exceso aparece en grande, vibra, queda marcado en el mapa y va con una foto del momento: la cámara solo se enciende un instante para tomarla. Pulsa **Finalizar viaje** al terminar.
+2. **Mi viaje (en el celular, con https):** permite la ubicación y pulsa **Iniciar viaje**; permite también la cámara y, en iPhone, el sensor de movimiento. Pon el celular en un soporte con la pantalla hacia ti y la cámara trasera libre, mirando la vía, y deja la pantalla abierta. Cada frenada, aceleración o exceso aparece en grande, vibra, queda marcado en el mapa y va con una foto del momento: una imagen con el conductor (cámara delantera) y la vía (cámara trasera). Las cámaras solo se encienden un instante para tomarla. Pulsa **Finalizar viaje** al terminar.
 3. **Mis viajes:** tus viajes con la ruta, los eventos, la distancia y el nivel de seguridad.
 4. **Inicio y Alertas:** tu nivel de seguridad, la clasificación de riesgo de tus recorridos y cada alerta con su severidad (bajo, medio, alto).
 5. **Historial:** cuándo ocurrieron tus incidentes. (El Mapa de incidentes de la flota es para supervisores, gerentes y administradores.)

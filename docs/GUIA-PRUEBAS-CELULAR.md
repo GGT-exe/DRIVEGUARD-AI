@@ -12,7 +12,7 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 | Velocidad y ruta | GPS, cada segundo | Geolocalización del navegador |
 | Frenada brusca / aceleración repentina | **Acelerómetro** del teléfono; el GPS confirma si la velocidad bajó (frenada) o subió (arranque) | Sensor de movimiento del navegador (DeviceMotion) |
 | Exceso de velocidad | Velocidad del GPS contra el límite configurado | — |
-| Foto de la emergencia (US-05) | **Cámara delantera** del teléfono (la de la pantalla): se enciende un instante y toma una foto en cada frenada, aceleración repentina o exceso de velocidad | Cámara del navegador (getUserMedia) |
+| Foto de la emergencia (US-05) | **Cámaras delantera y trasera** del teléfono: en cada frenada, aceleración repentina o exceso de velocidad se enciende la delantera (foto del conductor) y luego la trasera (foto de la vía); las dos fotos llegan unidas en una sola imagen | Cámara del navegador (getUserMedia) |
 
 - **«Mi viaje» (rol conductor):** al abrir la pantalla ya muestra **«Estás en: calle, barrio, ciudad»** y el punto
   azul «Estás aquí» en el mapa. Al pulsar **Iniciar viaje** envía velocidad, ubicación y eventos al servidor.
@@ -86,7 +86,7 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 4. Revisa la línea **Sensores**: debe decir **«Acelerómetro + GPS»**. Suben las **lecturas enviadas** y la precisión del GPS (ideal < 30 m). La línea **Cámara** debe decir **«Lista»**: la cámara queda apagada y solo se enciende un instante para la foto de cada evento (así el celular no se calienta).
 5. Pon el teléfono **fijo en un soporte** y ve en un vehículo **como pasajero** (que conduzca otra persona): el mapa te sigue y dibuja la ruta en verde. «Fuerza» muestra en vivo lo que mide el acelerómetro.
 6. **Frenada real (segura):** a baja velocidad (20–30 km/h), en una calle sin tráfico, que el conductor frene con firmeza. Debe aparecer **una** alerta «Frenada brusca» y sumar 1 en «evento(s)». Pasar por un hueco **no** debe generar alerta.
-7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: la línea Cámara dice un momento «Tomando la foto…», aparece en rojo «Frenada brusca (con foto)», el teléfono vibra, se ve en pequeño la foto tomada y la línea Cámara suma «1 foto(s) enviada(s) al supervisor». Con el límite en 10 km/h (paso 1.5), al pasarlo también llega «Exceso de velocidad … (con foto)».
+7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: la línea Cámara dice un momento «Tomando las fotos (conductor y vía)…», aparece en rojo «Frenada brusca (con foto)», el teléfono vibra, se ve en pequeño la foto tomada y la línea Cámara suma «1 foto(s) enviada(s) al supervisor». Con el límite en 10 km/h (paso 1.5), al pasarlo también llega «Exceso de velocidad … (con foto)».
    - **Foto en el computador:** con otra persona conectada como supervisor o administrador en la pestaña **Cámara**, la foto aparece arriba, en «Fotos de emergencia de la flota», marcada en rojo como nueva y sin recargar. Al tocarla se ve en grande.
 8. Con el límite en 10 km/h (paso 1.5) debe aparecer «Exceso de velocidad» al pasar de 10 km/h.
 9. Pulsa **Finalizar viaje** al terminar.

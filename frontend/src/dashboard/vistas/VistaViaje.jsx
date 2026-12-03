@@ -16,8 +16,8 @@ import { MENSAJE_CAMARA, pedirPermisoCamara, permisoCamara, tomarFotoRapida } fr
 //    se marcan en el mapa en el punto donde ocurrieron.
 //  - El viaje se guarda en el servidor: si la página se recarga (por ejemplo, el celular la
 //    descarta al cambiar de pestaña), la ruta y las marcas se recuperan y el viaje se retoma solo.
-//  - US-05: la cámara delantera se enciende solo un instante en cada frenada o aceleración
-//    brusca, toma una foto que viaja con la lectura y se apaga; el supervisor la ve en «Cámara».
+//  - US-05: en cada evento se toma una foto con la cámara delantera y otra con la trasera, una tras
+//    otra, unidas en una sola imagen que viaja con la lectura; el supervisor la ve en «Cámara».
 
 const CENTRO = [8.2356, -73.3561] // Ocaña, mientras llega la primera ubicación
 const INTERVALO_ENVIO_MS = 1000
@@ -32,7 +32,7 @@ const UMBRAL_EVENTO_GPS = 3          // m/s²: desde aquí el backend lo cuenta 
 const ESPERA_ENTRE_EVENTOS_MS = 10000
 const AUSENCIA_AVISO_MS = 10000      // fuera de la pantalla más de esto: se avisa del hueco en la ruta
 const CLAVE_VIAJE_ACTIVO = 'driveguard:viajeActivo'
-const ESPERA_FOTO_MS = 4000          // si la cámara tarda más que esto, el evento se envía sin foto
+const ESPERA_FOTO_MS = 7000          // dos cámaras, una tras otra; si tardan más, el evento se envía sin foto
 const INTERVALO_AJUSTE_CALLES_MS = 30000 // cada cuánto se ajusta a las calles el tramo nuevo de la ruta
 
 // La promesa, o null si tarda más de `ms` (así una cámara lenta no retrasa la alerta).
@@ -240,10 +240,10 @@ export default function VistaViaje() {
     }
   }, [])
 
-  // ---- Cámara delantera (US-05): se enciende solo un instante para la foto de cada evento ----
+  // ---- Cámaras (US-05): se encienden solo un instante para las fotos de cada evento ----
   // Dejarla encendida todo el viaje calentaba el celular. Al iniciar el viaje (en el toque del
-  // botón) solo se pide el permiso; en cada evento (frenada, aceleración o exceso de velocidad) se enciende, toma la
-  // foto y se apaga (≈ 1 s).
+  // botón) solo se pide el permiso; en cada evento (frenada, aceleración o exceso de velocidad) se toma
+  // una foto con la delantera (conductor) y otra con la trasera (vía), una tras otra (≈ 2-3 s).
   useEffect(() => { camaraLista.current = camara === 'lista' || camara === 'tomando' }, [camara])
 
   const prepararCamara = useCallback(async (conToque) => {
@@ -676,7 +676,7 @@ export default function VistaViaje() {
         })}
       </div>
       <p className="field-hint" style={{ marginTop: 10 }}>
-        Pon el teléfono fijo en un soporte del vehículo, con la pantalla y la cámara delantera hacia ti, y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación, los sensores y la cámara hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba. La cámara no graba video ni queda encendida: se enciende un instante para tomar una foto en cada evento (frenada brusca, aceleración repentina o exceso de velocidad) y se apaga.
+        Pon el teléfono fijo en un soporte del vehículo, con la pantalla hacia ti y la cámara trasera libre, mirando la vía, y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación, los sensores y la cámara hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba. Las cámaras no graban video ni quedan encendidas: en cada evento (frenada brusca, aceleración repentina o exceso de velocidad) se toma una foto tuya con la cámara delantera y otra de la vía con la trasera, y se apagan.
       </p>
     </div>
   )
