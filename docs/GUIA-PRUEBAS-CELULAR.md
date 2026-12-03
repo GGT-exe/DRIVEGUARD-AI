@@ -30,7 +30,9 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 - **El viaje no se pierde:** si se cambia de pestaña o el celular recarga la página, al volver el viaje se retoma solo con la ruta y las marcas guardadas. El tramo en que la pantalla estuvo fuera no se registra (ningún navegador lo permite).
 - **GPS filtrado:** se descartan las lecturas con más de 50 m de error y los saltos imposibles (más de 200 km/h), la ruta se suaviza con un filtro de Kalman y se ignora el «temblor» con el vehículo quieto. Además, la ruta se **ajusta a las calles** con OSRM (OpenStreetMap), para que no pase por encima de edificios.
 - **Una frenada, una alerta:** entre dos eventos se esperan 10 segundos (en la prueba real del 27/11 una frenada larga contó dos veces).
-- **Mis viajes (conductor):** sus viajes con la ruta, los eventos, la distancia, la duración y el nivel de seguridad.
+- **Mis viajes (conductor):** sus viajes con la ruta, los eventos, la distancia, la duración y el nivel de seguridad. Se buscan por fecha, se eligen de la lista y se pueden ocultar sin borrarlos (pestaña «Ocultos» para mostrarlos de nuevo).
+- **Colores de los eventos:** un color por tipo (frenada rojo, aceleración azul, exceso morado) y un tono por gravedad (claro = leve, oscuro y más grande = grave), con leyenda debajo de cada mapa.
+- **Puntos en el mapa en vivo:** cada evento se marca en «Mi viaje» unos segundos después de la alerta; si el aviso en vivo se pierde, la página vuelve a leer los eventos del servidor cada 20 s.
 - **Roles:** el conductor no ve el Mapa de incidentes de la flota; quien se registra desde el login queda como conductor y los demás roles los crea un administrador.
 
 > ⚠️ Los celulares **solo permiten usar el GPS en páginas https://**. Por eso la prueba se hace con el dashboard
@@ -88,9 +90,9 @@ Al terminar la prueba vuelve a ponerlo en **80**.
 6. **Frenada real (segura):** a baja velocidad (20–30 km/h), en una calle sin tráfico, que el conductor frene con firmeza. Debe aparecer **una** alerta «Frenada brusca» y sumar 1 en «evento(s)». Pasar por un hueco **no** debe generar alerta.
 7. **Sin vehículo:** el botón **Probar alerta** simula una frenada: la línea Cámara dice un momento «Tomando las fotos (conductor y vía)…», aparece en rojo «Frenada brusca (con foto)», el teléfono vibra, se ve en pequeño la foto tomada y la línea Cámara suma «1 foto(s) enviada(s) al supervisor». Con el límite en 10 km/h (paso 1.5), al pasarlo también llega «Exceso de velocidad … (con foto)».
    - **Foto en el computador:** con otra persona conectada como supervisor o administrador en la pestaña **Cámara**, la foto aparece arriba, en «Fotos de emergencia de la flota», marcada en rojo como nueva y sin recargar. Al tocarla se ve en grande.
-8. Con el límite en 10 km/h (paso 1.5) debe aparecer «Exceso de velocidad» al pasar de 10 km/h.
+8. Con el límite en 10 km/h (paso 1.5) debe aparecer «Exceso de velocidad» al pasar de 10 km/h. Cada evento debe quedar marcado en el mapa de «Mi viaje» (rojo frenada, azul aceleración, morado exceso; más oscuro cuanto más grave).
 9. Pulsa **Finalizar viaje** al terminar.
-10. **Revisa el viaje en «Mis viajes»:** la ruta completa, cada evento marcado, la distancia, la duración y el nivel de seguridad.
+10. **Revisa el viaje en «Mis viajes»:** búscalo por fecha y elígelo; debe verse la ruta completa, cada evento marcado con su color, la distancia, la duración y el nivel de seguridad. Prueba **Ocultar este viaje** y luego **Ocultos → Mostrar de nuevo**.
 
 **Sobre la ruta en el mapa:** con el GPS real, la línea verde sigue las calles por donde de verdad pasa el vehículo, porque cada punto es una posición medida cada segundo. Puede verse corrida unos metros (la precisión del GPS es de 5 a 30 m, peor entre edificios altos o bajo techo) y en una curva cerrada se ve como tramos rectos cortos. En las pruebas con datos simulados la línea cruzaba casas porque los puntos se inventaban en línea recta; eso no pasa con el GPS del teléfono.
 

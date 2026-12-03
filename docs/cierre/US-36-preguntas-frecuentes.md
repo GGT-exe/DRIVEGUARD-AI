@@ -31,6 +31,15 @@ El administrador puede bajar la sensibilidad en *Umbrales* (por ejemplo, frenada
 **¿La cámara del celular graba video?**
 No, y tampoco queda encendida (eso calentaba el celular). Durante «Mi viaje» las cámaras solo se encienden un instante cuando ocurre un evento —frenada brusca, aceleración repentina o exceso de velocidad—: la delantera toma una foto del conductor y la trasera una de la vía, una tras otra (el navegador del celular no deja usar las dos al mismo tiempo), y se apagan. Las dos fotos llegan unidas en **una sola imagen**. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
 
+**¿Puedo borrar un viaje de «Mis viajes»?**
+Puedes **ocultarlo** con «Ocultar este viaje» (por ejemplo, un viaje de prueba): sale de tu lista, pero no se borra. Tu supervisor, el ranking y los reportes lo siguen viendo, porque los eventos de riesgo no se pueden eliminar. En la pestaña «Ocultos» lo puedes mostrar de nuevo. El viaje en curso no se puede ocultar hasta finalizarlo.
+
+**¿Qué significan los colores de los puntos en el mapa?**
+El color dice qué pasó: **rojo** frenada brusca, **azul** aceleración repentina, **morado** exceso de velocidad (naranja, otros eventos). El tono y el tamaño dicen qué tan grave fue: claro y pequeño si fue leve, medio si fue moderado, oscuro y más grande si fue grave.
+
+**En «Mi viaje» no veo el punto de un evento en el mapa, ¿qué hago?**
+El punto aparece unos segundos después de la alerta, en el lugar donde ocurrió (encima del punto azul «Estás aquí»). Si la conexión en vivo se cortó, la página vuelve a pedir los eventos al servidor cada 20 segundos, así que el punto aparece igual. Si el GPS no tenía buena señal, se marca en la última ubicación buena de la ruta.
+
 **¿Por qué el Asistente IA a veces dice «Calculado con los datos de la flota»?**
 Porque esa vez no respondió Gemini (cupo gratuito agotado, demora o sin clave configurada) y el sistema respondió con los mismos datos. La respuesta es correcta, pero más corta. Cuando responde la IA, debajo dice «IA (Gemini)».
 

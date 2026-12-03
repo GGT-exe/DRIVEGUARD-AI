@@ -98,6 +98,15 @@ const ETIQUETA_SENSOR = {
 
 // Severidad de una alerta en vivo → nivel de riesgo (para el color de la marca).
 const NIVEL_DE_SEVERIDAD = { grave: 'alto', moderado: 'medio', leve: 'bajo' }
+const ESPERA_REFRESCAR_MARCAS_MS = 1500   // tras enviar un evento, se relee del servidor para marcarlo
+const INTERVALO_MARCAS_MS = 20000         // y cada 20 s, por si se perdió algún aviso en vivo
+
+// Incidentes del servidor (/recorridos/:id/incidentes-mapa) → marcas del mapa.
+function aMarcas(incidentes) {
+  return (Array.isArray(incidentes) ? incidentes : [])
+    .map((i) => ({ clave: `s-${i.id}`, id: i.id, lat: Number(i.lat), lng: Number(i.lng), tipo: i.tipo, nivel: i.nivel_riesgo, cuando: new Date(i.fecha) }))
+    .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng))
+}
 
 export default function VistaViaje() {
   const { items } = useNotificaciones()
@@ -113,6 +122,7 @@ export default function VistaViaje() {
   const [velocidad, setVelocidad] = useState(0)
   const [ruta, setRuta] = useState([])
   const [marcasGuardadas, setMarcasGuardadas] = useState([])
+  const [marcasEn, setMarcasEn] = useState(0) // cuándo se leyeron del servidor las marcas guardadas
   const [cargadoEn, setCargadoEn] = useState(0)
   const [enviadas, setEnviadas] = useState(0)
   const [fallidas, setFallidas] = useState(0)
@@ -210,10 +220,20 @@ export default function VistaViaje() {
       .filter(([la, ln]) => Number.isFinite(la) && Number.isFinite(ln))
     setRuta(puntos.slice(-MAX_PUNTOS_RUTA))
     ultimoPuntoRuta.current = puntos[puntos.length - 1] || null
-    setMarcasGuardadas((Array.isArray(incidentes) ? incidentes : [])
-      .map((i) => ({ clave: `s-${i.id}`, lat: Number(i.lat), lng: Number(i.lng), tipo: i.tipo, nivel: i.nivel_riesgo, cuando: new Date(i.fecha) }))
-      .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng)))
+    setMarcasGuardadas(aMarcas(incidentes))
+    setMarcasEn(Date.now())
     setCargadoEn(Date.now())
+  }, [])
+
+  // Vuelve a leer del servidor los eventos del viaje en curso para marcarlos en el mapa.
+  // No depende del aviso en vivo: si la conexión en vivo se cortó, el punto igual aparece.
+  const refrescarMarcas = useCallback(async () => {
+    const rec = recorridoRef.current
+    if (!rec) return
+    const incidentes = await leerJson(`/recorridos/${rec.id}/incidentes-mapa`).catch(() => null)
+    if (!Array.isArray(incidentes) || recorridoRef.current?.id !== rec.id) return
+    setMarcasGuardadas(aMarcas(incidentes))
+    setMarcasEn(Date.now())
   }, [])
 
   const mantenerPantalla = useCallback(async () => {
@@ -226,12 +246,13 @@ export default function VistaViaje() {
     }
   }, [])
 
-  const enviar = useCallback(async (cuerpo) => {
+  const enviar = useCallback(async (cuerpo, { evento = false } = {}) => {
     const rec = recorridoRef.current
     if (!rec) return
     try {
       await leerJson('/lecturas', { method: 'POST', body: JSON.stringify({ recorrido_id: rec.id, ...cuerpo }) })
       setEnviadas((n) => n + 1)
+      if (evento) setTimeout(() => refrescarMarcas(), ESPERA_REFRESCAR_MARCAS_MS)
       if (cuerpo.imagen) {
         setFotos((n) => n + 1)
         setUltimaFoto(cuerpo.imagen)
@@ -239,7 +260,13 @@ export default function VistaViaje() {
     } catch {
       setFallidas((n) => n + 1)
     }
-  }, [])
+  }, [refrescarMarcas])
+
+  useEffect(() => {
+    if (!activo) return undefined
+    const id = setInterval(() => refrescarMarcas(), INTERVALO_MARCAS_MS)
+    return () => clearInterval(id)
+  }, [activo, refrescarMarcas])
 
   // ---- Cámaras (US-05): se encienden solo un instante para las fotos de cada evento ----
   // Dejarla encendida todo el viaje calentaba el celular. Al iniciar el viaje (en el toque del
@@ -295,7 +322,7 @@ export default function VistaViaje() {
       const [lat, lng] = anterior.current.punto
       setEventos((n) => n + 1)
       const imagen = await conLimite(foto, ESPERA_FOTO_MS)
-      enviar({ velocidad: Math.round(vKmh * 10) / 10, aceleracion: signo * magnitud, lat, lng, ...(imagen ? { imagen } : {}) })
+      enviar({ velocidad: Math.round(vKmh * 10) / 10, aceleracion: signo * magnitud, lat, lng, ...(imagen ? { imagen } : {}) }, { evento: true })
     }, ESPERA_CONFIRMAR_MS)
   }, [enviar, tomarFoto])
 
@@ -391,11 +418,13 @@ export default function VistaViaje() {
     return () => clearTimeout(t)
   }, [ultima])
 
-  // Marcas del mapa: las guardadas en el servidor + las alertas que llegaron después de cargarlas.
+  // Marcas del mapa: las guardadas en el servidor + las alertas en vivo que llegaron después de leerlas.
+  const idsGuardados = new Set(marcasGuardadas.map((m) => m.id))
   const marcas = [
     ...marcasGuardadas,
     ...alertasEnVivo
-      .filter((a) => recorrido && a.recorrido_id === recorrido.id && Number.isFinite(a.lat) && Number.isFinite(a.lng) && a.cuando?.getTime?.() > cargadoEn)
+      .filter((a) => recorrido && a.recorrido_id === recorrido.id && Number.isFinite(a.lat) && Number.isFinite(a.lng)
+        && a.cuando?.getTime?.() > marcasEn && !idsGuardados.has(a.incidente_id))
       .map((a) => ({ clave: a.clave, lat: a.lat, lng: a.lng, tipo: a.tipo, nivel: NIVEL_DE_SEVERIDAD[a.severidad] || 'bajo', cuando: a.cuando })),
   ].sort((a, b) => b.cuando - a.cuando)
 
@@ -462,14 +491,16 @@ export default function VistaViaje() {
       const lectura = {
         velocidad: Math.round(kmh * 10) / 10, // km/h
         aceleracion: aEnviar, // m/s²
-        // Una ubicación imprecisa no se guarda: la velocidad sí.
-        ...(f.util ? { lat: f.lat, lng: f.lng } : {}),
+        // Una ubicación imprecisa no se guarda: la velocidad sí. Un evento sí lleva ubicación:
+        // la última buena de la ruta, para poder marcarlo en el mapa.
+        ...(f.util ? { lat: f.lat, lng: f.lng }
+          : esEvento && ultimoPuntoRuta.current ? { lat: ultimoPuntoRuta.current[0], lng: ultimoPuntoRuta.current[1] } : {}),
       }
       // Un evento espera la foto (≈ 1 s) para que viaje con él; las demás lecturas salen de una vez.
       if (esEvento) {
         esperandoFoto.current = true
         conLimite(tomarFoto(), ESPERA_FOTO_MS)
-          .then((imagen) => enviar({ ...lectura, ...(imagen ? { imagen } : {}) }))
+          .then((imagen) => enviar({ ...lectura, ...(imagen ? { imagen } : {}) }, { evento: true }))
           .finally(() => { esperandoFoto.current = false })
       } else {
         enviar(lectura)
@@ -549,7 +580,7 @@ export default function VistaViaje() {
     if (!posicion) return
     const lectura = { velocidad, aceleracion: -6.5, lat: posicion[0], lng: posicion[1] }
     const imagen = await conLimite(tomarFoto(), ESPERA_FOTO_MS)
-    enviar({ ...lectura, ...(imagen ? { imagen } : {}) })
+    enviar({ ...lectura, ...(imagen ? { imagen } : {}) }, { evento: true })
   }
 
   if (cargando) return <div className="empty">Cargando…</div>
@@ -645,6 +676,12 @@ export default function VistaViaje() {
             attribution='&copy; OpenStreetMap contributors'
           />
           {rutaDibujada.length > 1 && <Polyline positions={rutaDibujada} pathOptions={{ color: '#3dd68c', weight: 5 }} />}
+          {/* «Estás aquí» va primero: los eventos ocurren donde estás y se dibujan encima, no debajo. */}
+          {posicion && (
+            <CircleMarker center={posicion} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#3b82f6', fillOpacity: 1 }}>
+              <Tooltip direction="top" offset={[0, -10]} permanent>Estás aquí</Tooltip>
+            </CircleMarker>
+          )}
           {marcas.map((m) => {
             const r = riesgoDe(m.nivel)
             return (
@@ -658,11 +695,6 @@ export default function VistaViaje() {
               </CircleMarker>
             )
           })}
-          {posicion && (
-            <CircleMarker center={posicion} radius={10} pathOptions={{ color: '#fff', weight: 3, fillColor: '#3b82f6', fillOpacity: 1 }}>
-              <Tooltip direction="top" offset={[0, -10]} permanent>Estás aquí</Tooltip>
-            </CircleMarker>
-          )}
           <SeguirPosicion posicion={posicion} seguir={activo} ruta={ruta} />
         </MapContainer>
       </div>

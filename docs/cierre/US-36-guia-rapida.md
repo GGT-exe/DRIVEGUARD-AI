@@ -11,20 +11,21 @@ Una página por rol. Para el detalle de cada pantalla ver el manual `docs/H25-ma
 
 1. **Crear la cuenta:** en el login pulsa *Crear una cuenta nueva* (nombre, correo, contraseña). La cuenta queda con rol conductor.
 2. **Mi viaje (en el celular, con https):** permite la ubicación y pulsa **Iniciar viaje**; permite también la cámara y, en iPhone, el sensor de movimiento. Pon el celular en un soporte con la pantalla hacia ti y la cámara trasera libre, mirando la vía, y deja la pantalla abierta. Cada frenada, aceleración o exceso aparece en grande, vibra, queda marcado en el mapa y va con una foto del momento: una imagen con el conductor (cámara delantera) y la vía (cámara trasera). Las cámaras solo se encienden un instante para tomarla. Pulsa **Finalizar viaje** al terminar.
-3. **Mis viajes:** tus viajes con la ruta, los eventos, la distancia y el nivel de seguridad.
-4. **Inicio y Alertas:** tu nivel de seguridad, la clasificación de riesgo de tus recorridos y cada alerta con su severidad (bajo, medio, alto).
-5. **Historial:** cuándo ocurrieron tus incidentes. (El Mapa de incidentes de la flota es para supervisores, gerentes y administradores.)
-6. **Asistente IA:** pregúntale en lenguaje normal por tus viajes, por ejemplo «¿Cómo voy esta semana?».
-7. Solo ves **tus** datos. Si ves algo de otro conductor, avisa al administrador.
+3. **Mis viajes:** tus viajes con la ruta, los eventos, la distancia y el nivel de seguridad. Busca uno con **Buscar por fecha** y elígelo en la lista. Con **Ocultar este viaje** lo sacas de tu lista sin borrarlo (tu supervisor lo sigue viendo); en **Ocultos** lo puedes **Mostrar de nuevo**.
+4. **Colores del mapa:** cada evento tiene su color —frenada en rojo, aceleración en azul, exceso de velocidad en morado— y el tono dice la gravedad: claro y pequeño si es leve, oscuro y grande si es grave. La leyenda está debajo del mapa.
+5. **Inicio y Alertas:** tu nivel de seguridad, la clasificación de riesgo de tus recorridos y cada alerta con su severidad (bajo, medio, alto).
+6. **Historial:** cuándo ocurrieron tus incidentes. (El Mapa de incidentes de la flota es para supervisores, gerentes y administradores.)
+7. **Asistente IA:** pregúntale en lenguaje normal por tus viajes, por ejemplo «¿Cómo voy esta semana?».
+8. Solo ves **tus** datos. Si ves algo de otro conductor, avisa al administrador.
 
 ## Supervisor de flota
 
 1. Ingresa con el correo y la contraseña que te dio el administrador.
 2. **Campana (arriba a la derecha):** notificaciones críticas en vivo (nivel de seguridad bajo, incidentes repetidos). Márcalas como leídas al atenderlas.
 3. **Alertas:** lo que pasa en este momento en tu flota.
-4. **Mapa:** elige un recorrido; los marcadores tienen el color del nivel de riesgo.
+4. **Mapa:** elige un recorrido; cada marcador tiene el color de su tipo (frenada rojo, aceleración azul, exceso morado) y un tono más oscuro y grande cuanto más grave es (leyenda debajo del mapa).
 5. **Historial:** filtra por conductor, tipo de vehículo y fechas.
-6. **Cámara:** arriba ves al instante las fotos que toma el celular del conductor en cada frenada, aceleración repentina o exceso de velocidad; toca una para verla en grande. Abajo puedes registrar un incidente a mano con la cámara de tu equipo.
+6. **Cámara:** arriba ves al instante las fotos que toma el celular del conductor en cada frenada, aceleración repentina o exceso de velocidad; cada foto dice el conductor, la fecha y hora y **de qué viaje es**; toca una para verla en grande. Abajo puedes registrar un incidente a mano con la cámara de tu equipo.
 7. **Asistente IA:** resumen de tu flota de los últimos 30 días y preguntas en lenguaje normal («¿Qué conductor debería recibir capacitación primero?»). Si debajo dice «IA (Gemini)», respondió la inteligencia artificial; si dice «Calculado con los datos de la flota», respondió el sistema con los datos.
 8. Si tienes una flota asignada, solo ves esa flota.
 
