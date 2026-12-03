@@ -4,6 +4,9 @@
 //   GET  /viajes/actual            recorrido en curso del conductor (o null)
 //   POST /viajes/:id/finalizar     cierra el recorrido (fecha_fin)
 //   GET  /viajes                   «Mis viajes»: recorridos del conductor con su resumen
+//                                  (?ocultos=1: solo los que ocultó, para mostrarlos de nuevo)
+//   PATCH /viajes/:id              { oculto: true | false } oculta o vuelve a mostrar un viaje en
+//                                  «Mis viajes». No borra nada: el supervisor y los reportes lo siguen viendo.
 // La ruta y las frenadas de un viaje se piden a /recorridos/:id/gps y /recorridos/:id/incidentes-mapa.
 // Las lecturas (velocidad, aceleración, lat, lng) se envían a POST /lecturas con el token.
 
@@ -102,7 +105,10 @@ function crearRutasViaje({ prisma, verificarToken }) {
   router.get('/viajes', verificarToken, soloConductor, async (req, res) => {
     try {
       const recorridos = await prisma.recorridos.findMany({
-        where: { conductor_id: req.conductor.id },
+        where: {
+          conductor_id: req.conductor.id,
+          oculto_conductor: req.query.ocultos === '1' ? true : { not: true },
+        },
         orderBy: { fecha_inicio: 'desc' },
         take: enteroAcotado(req.query.limite, 30, 1, 100),
       });
@@ -118,6 +124,7 @@ function crearRutasViaje({ prisma, verificarToken }) {
           fecha_inicio: r.fecha_inicio,
           fecha_fin: r.fecha_fin || null,
           en_curso: !r.fecha_fin,
+          oculto: Boolean(r.oculto_conductor),
           lecturas,
           total_incidentes: incidentes.length,
           graves: incidentes.filter((i) => i.nivel_riesgo === 'alto').length,
@@ -125,6 +132,24 @@ function crearRutasViaje({ prisma, verificarToken }) {
         };
       }));
       res.json(viajes);
+    } catch (error) {
+      responderError(res, error);
+    }
+  });
+
+  // Ocultar (o volver a mostrar) un viaje en «Mis viajes». El viaje en curso no se puede ocultar.
+  router.patch('/viajes/:id', verificarToken, soloConductor, async (req, res) => {
+    try {
+      if (!esUuid(req.params.id)) return res.status(400).json({ error: 'id no es un UUID válido' });
+      if (typeof req.body?.oculto !== 'boolean') return res.status(400).json({ error: 'Envía oculto: true o false' });
+      const recorrido = await prisma.recorridos.findFirst({ where: { id: req.params.id, conductor_id: req.conductor.id } });
+      if (!recorrido) return res.status(404).json({ error: 'No tienes un viaje con ese id' });
+      if (req.body.oculto && !recorrido.fecha_fin) {
+        return res.status(409).json({ error: 'Este viaje está en curso: finalízalo antes de ocultarlo' });
+      }
+      const actualizado = await prisma.recorridos.update({ where: { id: recorrido.id }, data: { oculto_conductor: req.body.oculto } });
+      await registrarAuditoria(prisma, req.usuario.id, req.body.oculto ? 'ocultar_viaje' : 'mostrar_viaje', recorrido.id);
+      res.json({ id: actualizado.id, oculto: Boolean(actualizado.oculto_conductor) });
     } catch (error) {
       responderError(res, error);
     }

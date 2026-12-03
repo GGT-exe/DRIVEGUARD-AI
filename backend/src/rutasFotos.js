@@ -5,7 +5,8 @@
 // que crea esa lectura y avisa en vivo que el incidente trae foto.
 //
 // Rutas:
-//   GET /incidentes/fotos?limite=20   emergencias con foto (sin la imagen, para que sea liviano)
+//   GET /incidentes/fotos?limite=20   emergencias con foto (sin la imagen, para que sea liviano),
+//                                     con el viaje al que pertenece (viaje_inicio, viaje_fin)
 //   GET /incidentes/:id/foto          la imagen de un incidente
 // Cada usuario ve lo mismo que en el historial: el conductor solo lo suyo, quien tiene
 // flota asignada solo su flota, y el administrador todo.
@@ -60,18 +61,27 @@ function crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerCondu
       // Nombre del conductor de cada incidente (por su recorrido).
       const idsRecorridos = [...new Set(incidentes.map((i) => i.recorrido_id).filter(Boolean))];
       const recorridos = idsRecorridos.length
-        ? await prisma.recorridos.findMany({ where: { id: { in: idsRecorridos } }, select: { id: true, conductor_id: true } })
+        ? await prisma.recorridos.findMany({ where: { id: { in: idsRecorridos } }, select: { id: true, conductor_id: true, fecha_inicio: true, fecha_fin: true } })
         : [];
       const idsConductores = [...new Set(recorridos.map((r) => r.conductor_id).filter(Boolean))];
       const conductores = idsConductores.length
         ? await prisma.conductores.findMany({ where: { id: { in: idsConductores } }, select: { id: true, nombre: true } })
         : [];
       const conductorDe = new Map(recorridos.map((r) => [r.id, r.conductor_id]));
+      const viajeDe = new Map(recorridos.map((r) => [r.id, r]));
       const nombreDe = new Map(conductores.map((c) => [c.id, c.nombre]));
 
       res.json(incidentes.map((i) => {
         const conductorId = conductorDe.get(i.recorrido_id) || null;
-        return { ...i, conductor_id: conductorId, conductor: nombreDe.get(conductorId) || null };
+        const viaje = viajeDe.get(i.recorrido_id);
+        return {
+          ...i,
+          conductor_id: conductorId,
+          conductor: nombreDe.get(conductorId) || null,
+          // De qué viaje es la foto: inicio y fin del recorrido (fin null = en curso).
+          viaje_inicio: viaje?.fecha_inicio || null,
+          viaje_fin: viaje?.fecha_fin || null,
+        };
       }));
     } catch (error) {
       responderError(res, error);

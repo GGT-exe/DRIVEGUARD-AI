@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { leerJson, formatearHora, etiquetaTipo, riesgoDe } from '../datos'
+import { leerJson, formatearHora, etiquetaTipo, riesgoDe, colorEvento, radioEvento } from '../datos'
+import LeyendaEventos from '../LeyendaEventos'
 import { useNotificaciones } from '../contextoNotificaciones'
 import { crearDetector, leerMovimiento, pedirPermisoMovimiento } from '../detectorMovimiento'
 import { agregaPunto, crearFiltroGps, distanciaMetros } from '../filtroGps'
@@ -647,7 +648,12 @@ export default function VistaViaje() {
           {marcas.map((m) => {
             const r = riesgoDe(m.nivel)
             return (
-              <CircleMarker key={m.clave} center={[m.lat, m.lng]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: r.color, fillOpacity: 1 }}>
+              <CircleMarker
+                key={m.clave}
+                center={[m.lat, m.lng]}
+                radius={radioEvento(m.nivel, 9)}
+                pathOptions={{ color: m.nivel === 'alto' ? '#111' : '#fff', weight: m.nivel === 'alto' ? 3 : 2, fillColor: colorEvento(m.tipo, m.nivel), fillOpacity: 1 }}
+              >
                 <Tooltip direction="top" offset={[0, -8]}>{etiquetaTipo(m.tipo)} · {r.etiqueta} · {formatearHora(m.cuando)}</Tooltip>
               </CircleMarker>
             )
@@ -661,13 +667,25 @@ export default function VistaViaje() {
         </MapContainer>
       </div>
 
+      <LeyendaEventos />
+
       <h3 className="sec">Eventos de este viaje ({marcas.length})</h3>
+      {marcas.length > 0 && (
+        <div className="viaje-conteo">
+          {['alto', 'medio', 'bajo'].map((n) => {
+            const total = marcas.filter((m) => (m.nivel || 'bajo') === n).length
+            const r = riesgoDe(n)
+            return <span key={n} className={`badge ${r.badge}`}>{total} {r.etiqueta.toLowerCase()}{total === 1 ? '' : 's'}</span>
+          })}
+        </div>
+      )}
       <div className="panel">
         {marcas.length === 0 && <div className="empty">Sin eventos. Conduce con cuidado.</div>}
         {marcas.slice(0, 20).map((m) => {
           const r = riesgoDe(m.nivel)
           return (
             <div key={m.clave} className="viaje-fila">
+              <i className="punto-evento" style={{ background: colorEvento(m.tipo, m.nivel) }} />
               <span className={`badge ${r.badge}`}>{r.etiqueta}</span>
               <span>{etiquetaTipo(m.tipo)}</span>
               <span className="mono">{formatearHora(m.cuando)}</span>

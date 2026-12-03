@@ -42,6 +42,29 @@ const TIPOS = {
   aceleracion_repentina: 'Aceleración repentina',
 }
 
+// Colores de los eventos en los mapas: cada tipo tiene su color y la gravedad cambia el tono
+// (leve = claro, moderado = medio, grave = oscuro). Así se distingue una frenada de una
+// aceleración y, a la vez, si fue grave o leve.
+export const COLOR_EVENTO = {
+  frenada_brusca: { etiqueta: 'Frenada brusca', bajo: '#f6a5a8', medio: '#e5484d', alto: '#8f1d22' },
+  aceleracion_repentina: { etiqueta: 'Aceleración repentina', bajo: '#9cc3f5', medio: '#3b82f6', alto: '#1e3a8a' },
+  exceso_velocidad: { etiqueta: 'Exceso de velocidad', bajo: '#d4b8f7', medio: '#8b5cf6', alto: '#4c1d95' },
+  otro: { etiqueta: 'Otro evento', bajo: '#f8d38c', medio: '#f5a623', alto: '#9a5b00' },
+}
+
+/** Color de la marca de un evento según su tipo y su nivel de riesgo (alto / medio / bajo). */
+export function colorEvento(tipo, nivel) {
+  const gama = COLOR_EVENTO[tipo] || COLOR_EVENTO.otro
+  const n = String(nivel || '').toLowerCase()
+  return gama[n] || gama.medio
+}
+
+/** Tamaño de la marca: los graves se ven más grandes. */
+export function radioEvento(nivel, base = 8) {
+  const n = String(nivel || '').toLowerCase()
+  return n === 'alto' ? base + 4 : n === 'medio' ? base + 1 : base - 1
+}
+
 export function etiquetaTipo(tipo) {
   if (!tipo) return '—'
   return TIPOS[tipo] || String(tipo).replace(/_/g, ' ')

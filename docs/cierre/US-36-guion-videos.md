@@ -39,7 +39,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 | 0:30 | Señalar el nombre y el rol arriba | «Arriba ves tu nombre y tu rol. El rol decide qué ves: el conductor ve sus viajes; el supervisor, su flota; el gerente, además, el ranking y los reportes; y el administrador, todo.» |
 | 0:50 | Recorrer el menú: Inicio, Asistente IA, Cámara, Mapa, Alertas, Historial | «En el menú de la izquierda están tus pestañas. Inicio es la vista general en vivo. Las demás las veremos en los siguientes videos.» |
 | 1:10 | Campana de notificaciones | «La campana te avisa de los eventos críticos, aunque estés en otra pestaña.» |
-| 1:25 | Cerrar sesión → en el login, «¿Olvidaste tu contraseña?» | «Para salir, usa Cerrar sesión. Si olvidas tu contraseña, pulsa “¿Olvidaste tu contraseña?” y te llegará un enlace al correo para crear una nueva.» |
+| 1:25 | Cerrar sesión → en el login, «¿Olvidaste tu contraseña?» | «Para salir, usa Cerrar sesión. Si olvidas tu contraseña, pulsa “¿Olvidaste tu contraseña?” y te llegará al correo un código de 6 dígitos para crear una nueva.» |
 | 1:50 | Pantalla de login | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
 
 ---

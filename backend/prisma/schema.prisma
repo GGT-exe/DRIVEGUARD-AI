@@ -74,6 +74,9 @@ model recorridos {
   fecha_fin       DateTime?                @db.Timestamp(6)
   ruta            Unsupported("geometry")?
   vehiculo_id     String?                  @db.Uuid
+  // «Mis viajes»: el conductor puede ocultar un viaje de su lista. No se borra nada:
+  // el supervisor, el ranking y los reportes lo siguen viendo.
+  oculto_conductor Boolean                 @default(false)
   incidentes      incidentes[]
   lecturas_sensor lecturas_sensor[]
   conductores     conductores?             @relation(fields: [conductor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

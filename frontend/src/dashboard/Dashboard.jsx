@@ -34,6 +34,12 @@ function pestanaInicial(permitidas) {
 function Campana() {
   const { noLeidas } = useNotificaciones()
   const [abierta, setAbierta] = useState(false)
+  // Al cambiar de pestaña el panel se cierra (si no, tapaba la pantalla nueva en el celular).
+  useEffect(() => {
+    const cerrar = () => setAbierta(false)
+    window.addEventListener('hashchange', cerrar)
+    return () => window.removeEventListener('hashchange', cerrar)
+  }, [])
   return (
     <div className="bell-wrap">
       <button type="button" className="bell" aria-label="Centro de notificaciones" aria-expanded={abierta} onClick={() => setAbierta((v) => !v)}>
@@ -41,10 +47,17 @@ function Campana() {
         {noLeidas > 0 && <span className="count">{noLeidas}</span>}
       </button>
       {abierta && (
-        <div className="bell-panel" role="dialog" aria-label="Notificaciones">
-          <div className="panel-head"><h2>Notificaciones</h2><span className="panel-note">{noLeidas} sin leer</span></div>
-          <ListaAlertas conFiltros={false} max={380} />
-        </div>
+        <>
+          <div className="bell-fondo" onClick={() => setAbierta(false)} aria-hidden="true" />
+          <div className="bell-panel" role="dialog" aria-label="Notificaciones">
+            <div className="panel-head">
+              <h2>Notificaciones</h2>
+              <span className="panel-note">{noLeidas} sin leer</span>
+              <button type="button" className="bell-cerrar" aria-label="Cerrar notificaciones" onClick={() => setAbierta(false)}>×</button>
+            </div>
+            <ListaAlertas conFiltros={false} max={380} />
+          </div>
+        </>
       )}
     </div>
   )

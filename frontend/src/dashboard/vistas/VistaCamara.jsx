@@ -26,6 +26,12 @@ const MENSAJES_CAMARA = {
   error: ['No se pudo iniciar la cámara', 'Puede que otra aplicación la esté usando. Ciérrala y recarga la página.'],
 }
 
+// De qué viaje es la foto: «Viaje del 3/12/26, 2:15 p. m. (en curso)».
+function viajeDe(f) {
+  if (!f.viaje_inicio) return 'Viaje sin fecha'
+  return `Viaje del ${formatearFechaHora(f.viaje_inicio)}${f.viaje_fin ? '' : ' (en curso)'}`
+}
+
 // Miniatura de una foto: la imagen se pide aparte para que la lista cargue rápido.
 function FotoMiniatura({ id }) {
   const foto = useCarga(() => leerJson(`/incidentes/${id}/foto`), [id])
@@ -64,7 +70,9 @@ function FotosEmergencia() {
                 <div className="foto-card-img"><FotoMiniatura id={f.id} /></div>
                 <div className="foto-card-info">
                   <b>{etiquetaTipo(f.tipo)} · <span className={`badge ${riesgo.badge}`}>{riesgo.etiqueta}</span></b>
-                  <span>{f.conductor || 'Conductor sin nombre'} · {formatearFechaHora(f.fecha)}</span>
+                  <span>{f.conductor || 'Conductor sin nombre'}</span>
+                  <span>Foto: {formatearFechaHora(f.fecha)}</span>
+                  <span>{viajeDe(f)}</span>
                 </div>
               </button>
             )
@@ -74,7 +82,10 @@ function FotosEmergencia() {
       {abierta && (
         <div className="foto-grande" role="dialog" aria-label="Foto en grande" onClick={() => setAbierta(null)}>
           {fotoAbierta.datos?.imagen ? <img src={fotoAbierta.datos.imagen} alt="Foto del evento en grande" /> : <p>Cargando foto…</p>}
-          <p>{etiquetaTipo(abierta.tipo)} · {abierta.conductor || 'Conductor sin nombre'} · {formatearFechaHora(abierta.fecha)} — toca para cerrar</p>
+          <p>
+            {etiquetaTipo(abierta.tipo)} · {abierta.conductor || 'Conductor sin nombre'} · Foto: {formatearFechaHora(abierta.fecha)}
+            <br />{viajeDe(abierta)} — toca para cerrar
+          </p>
         </div>
       )}
     </div>

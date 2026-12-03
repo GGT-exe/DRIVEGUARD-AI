@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { CircleMarker, MapContainer, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
-import { RIESGO, etiquetaTipo, formatearFechaHora, riesgoDe } from './datos'
+import { colorEvento, etiquetaTipo, formatearFechaHora, radioEvento, riesgoDe } from './datos'
+import LeyendaEventos from './LeyendaEventos'
 
 // Centro por defecto: Cúcuta, Norte de Santander (cuando todavía no hay datos).
 const CENTRO = [7.8939, -72.5078]
@@ -18,7 +19,8 @@ function AjustarVista({ puntos }) {
   return null
 }
 
-// Mapa oscuro con la ruta de cada recorrido y los incidentes por nivel de riesgo.
+// Mapa oscuro con la ruta de cada recorrido y los incidentes: el color dice el tipo (frenada,
+// aceleración, exceso) y el tono y el tamaño dicen la gravedad (ver LeyendaEventos).
 // datos: salida de cargarDatosMapa(). riesgo: '' | 'alto' | 'medio' | 'bajo'.
 // recorridoId: '' = todos.
 export default function MapaIncidentes({ datos, riesgo = '', recorridoId = '', alto = 330, conductores = {} }) {
@@ -31,6 +33,11 @@ export default function MapaIncidentes({ datos, riesgo = '', recorridoId = '', a
     () => visibles.flatMap((d) => d.incidentes).filter((i) => !riesgo || i.nivel_riesgo === riesgo),
     [visibles, riesgo]
   )
+  // La leyenda muestra siempre frenada, aceleración y exceso, y además los otros tipos que haya.
+  const tiposVisibles = useMemo(() => {
+    const base = ['frenada_brusca', 'aceleracion_repentina', 'exceso_velocidad']
+    return incidentes.some((i) => !base.includes(i.tipo)) ? [...base, 'otro'] : base
+  }, [incidentes])
   const conUbicacion = incidentes.filter((i) => Number.isFinite(i.lat) && Number.isFinite(i.lng))
   const sinUbicacion = incidentes.length - conUbicacion.length
 
@@ -42,6 +49,7 @@ export default function MapaIncidentes({ datos, riesgo = '', recorridoId = '', a
   const nombreConductor = (recorrido) => conductores[recorrido.conductor_id] || 'Conductor sin nombre'
 
   return (
+    <>
     <div className="mapbox" style={{ height: alto }}>
       <MapContainer center={CENTRO} zoom={12} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
         <TileLayer
@@ -79,12 +87,12 @@ export default function MapaIncidentes({ datos, riesgo = '', recorridoId = '', a
             <CircleMarker
               key={`inc-${i.id}`}
               center={[i.lat, i.lng]}
-              radius={i.nivel_riesgo === 'alto' ? 10 : 8}
-              pathOptions={{ color: '#0e1015', weight: 2, fillColor: r.color, fillOpacity: 0.95 }}
+              radius={radioEvento(i.nivel_riesgo)}
+              pathOptions={{ color: i.nivel_riesgo === 'alto' ? '#ffffff' : '#0e1015', weight: 2, fillColor: colorEvento(i.tipo, i.nivel_riesgo), fillOpacity: 0.95 }}
             >
               <Popup>
                 <b>{etiquetaTipo(i.tipo)}</b><br />
-                Riesgo: {r.etiqueta}<br />
+                Gravedad: {r.etiqueta}<br />
                 {formatearFechaHora(i.fecha)}<br />
                 <span style={{ color: '#8b94a3' }}>{i.lat.toFixed(5)}, {i.lng.toFixed(5)}</span>
               </Popup>
@@ -93,12 +101,11 @@ export default function MapaIncidentes({ datos, riesgo = '', recorridoId = '', a
         })}
       </MapContainer>
 
-      <div className="map-legend">
-        {['bajo', 'medio', 'alto'].map((k) => (
-          <span key={k}><i style={{ background: RIESGO[k].color }} />{RIESGO[k].etiqueta}</span>
-        ))}
-        <span><i style={{ background: '#E7EAEF' }} />En curso</span>
-      </div>
+      {visibles.some((d) => !d.recorrido.fecha_fin) && (
+        <div className="map-legend">
+          <span><i style={{ background: '#E7EAEF' }} />Recorrido en curso</span>
+        </div>
+      )}
 
       {datos && conUbicacion.length === 0 && (
         <div className="map-empty">
@@ -115,5 +122,7 @@ export default function MapaIncidentes({ datos, riesgo = '', recorridoId = '', a
         </div>
       )}
     </div>
+    <LeyendaEventos tipos={tiposVisibles} />
+    </>
   )
 }

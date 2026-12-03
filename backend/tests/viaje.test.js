@@ -165,6 +165,8 @@ test('US-05: lista de emergencias con foto y foto de cada una, con los permisos 
   assert.ok(lista.json.every((i) => i.id !== ajeno.id), 'no ve fotos de otros conductores');
   assert.equal(lista.json[0].conductor, 'Carla Conductora');
   assert.equal(lista.json[0].imagen_url, undefined, 'la lista no trae la imagen');
+  assert.ok(lista.json[0].viaje_inicio, 'la foto dice de qué viaje es');
+  assert.ok('viaje_fin' in lista.json[0]);
 
   const propia = await pedir(url, `/incidentes/${lista.json[0].id}/foto`, { token: tokenConductor });
   assert.equal(propia.status, 200);
@@ -210,6 +212,34 @@ test('«Mis viajes» lista solo los viajes del conductor, con su resumen', async
   assert.ok(conIncidentes.por_tipo.frenada_brusca >= 1);
   assert.ok(conIncidentes.lecturas > 0);
   assert.equal(typeof r.json[0].en_curso, 'boolean');
+});
+
+test('«Mis viajes»: ocultar un viaje lo saca de la lista sin borrarlo y se puede mostrar de nuevo', async () => {
+  const viajes = (await pedir(url, '/viajes', { token: tokenConductor })).json;
+  const terminado = viajes.find((v) => !v.en_curso);
+  const enCurso = viajes.find((v) => v.en_curso);
+  assert.ok(terminado && enCurso);
+
+  const ocultar = await pedir(url, `/viajes/${terminado.id}`, { metodo: 'PATCH', token: tokenConductor, cuerpo: { oculto: true } });
+  assert.equal(ocultar.status, 200);
+  assert.equal(ocultar.json.oculto, true);
+  assert.ok((await pedir(url, '/viajes', { token: tokenConductor })).json.every((v) => v.id !== terminado.id));
+  const ocultos = (await pedir(url, '/viajes?ocultos=1', { token: tokenConductor })).json;
+  assert.deepEqual(ocultos.map((v) => v.id), [terminado.id]);
+  assert.equal(ocultos[0].oculto, true);
+  // No se borró: el recorrido y sus incidentes siguen en la base.
+  assert.ok(fake.tablas.recorridos.some((r) => r.id === terminado.id));
+
+  // El viaje en curso no se oculta; los datos inválidos y los viajes ajenos tampoco.
+  assert.equal((await pedir(url, `/viajes/${enCurso.id}`, { metodo: 'PATCH', token: tokenConductor, cuerpo: { oculto: true } })).status, 409);
+  assert.equal((await pedir(url, `/viajes/${terminado.id}`, { metodo: 'PATCH', token: tokenConductor, cuerpo: { oculto: 'si' } })).status, 400);
+  assert.equal((await pedir(url, `/viajes/${OTRO_REC}`, { metodo: 'PATCH', token: tokenConductor, cuerpo: { oculto: true } })).status, 404);
+  assert.equal((await pedir(url, '/viajes/no-es-uuid', { metodo: 'PATCH', token: tokenConductor, cuerpo: { oculto: true } })).status, 400);
+
+  const mostrar = await pedir(url, `/viajes/${terminado.id}`, { metodo: 'PATCH', token: tokenConductor, cuerpo: { oculto: false } });
+  assert.equal(mostrar.json.oculto, false);
+  assert.ok((await pedir(url, '/viajes', { token: tokenConductor })).json.some((v) => v.id === terminado.id));
+  assert.ok(fake.tablas.auditoria.some((a) => a.accion === 'ocultar_viaje'));
 });
 
 test('utilidades: coordenadas y cruce del límite de velocidad', () => {

@@ -82,6 +82,19 @@ main.content { padding: 22px 26px 48px; max-width: 1400px; min-width: 0; }
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); overflow: hidden;
 }
 .bell-panel .alerts { max-height: 380px; }
+.bell-fondo { display: none; }
+/* En el celular la campana queda a la izquierda (la barra superior se parte en dos líneas) y el
+   panel se salía de la pantalla: se fija al ancho visible, por encima del mapa (Leaflet usa z 400-1000). */
+@media (max-width: 860px) {
+  .bell-fondo { display: block; position: fixed; inset: 0; z-index: 1490; background: rgba(0, 0, 0, 0.45); }
+  .bell-panel {
+    position: fixed; left: 72px; right: 8px; top: 12px; width: auto; max-width: none; z-index: 1500;
+    max-height: calc(100vh - 24px); display: flex; flex-direction: column;
+  }
+  .bell-panel .alerts { max-height: none !important; flex: 1; overflow-y: auto; }
+}
+@media (min-width: 861px) { .bell-panel { z-index: 1500; } }
+.bell-cerrar { background: none; border: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
 
 /* ---------- tarjetas / paneles ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
@@ -333,6 +346,30 @@ tr.clickrow { cursor: pointer; }
 .misviajes-item span { color: var(--muted); font-size: 12px; }
 .misviajes-item.activo { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--safe); }
 @media (max-width: 860px) { .misviajes { grid-template-columns: 1fr; } .misviajes-lista { max-height: 240px; } }
+.misviajes-barra { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 14px; }
+.misviajes-campo { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.misviajes-campo input, .misviajes-campo select {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; font: inherit; font-size: 13px; color-scheme: dark;
+}
+.misviajes-elegir { flex: 1; min-width: 220px; }
+.misviajes-elegir select { width: 100%; }
+.misviajes-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.misviajes-cabeza h2 { font-size: 16px; margin: 0; }
+/* En el celular se elige el viaje en la lista desplegable (ocupa menos); en el computador, en la lista de la izquierda. */
+@media (max-width: 860px) { .misviajes-lista { display: none; } }
+@media (min-width: 861px) { .misviajes-elegir { display: none; } }
+
+/* Leyenda de colores de los eventos (tipo = color, gravedad = tono y tamaño) */
+.leyenda-eventos { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
+.leyenda-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.leyenda-tipo { color: var(--text); font-weight: 600; min-width: 140px; }
+.panel > .leyenda-eventos { padding: 0 14px 12px; }
+@media (max-width: 560px) { .leyenda-fila { gap: 4px 12px; } .leyenda-tipo { width: 100%; min-width: 0; } }
+.leyenda-nivel { display: inline-flex; align-items: center; gap: 5px; }
+.leyenda-nivel i { display: inline-block; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5); }
+.punto-evento { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid rgba(255, 255, 255, 0.5); }
+.viaje-conteo { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
 /* Asistente IA */
 .asistente { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.2fr); gap: 16px; align-items: start; }
 .asistente-bloque { margin-bottom: 12px; }

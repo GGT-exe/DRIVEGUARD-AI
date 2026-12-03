@@ -29,7 +29,7 @@ El menú de la izquierda muestra solo lo que tu rol puede usar. Si escribes en l
 Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y las alertas de esa flota.
 
 ### Cámara
-**Fotos de emergencia de la flota (arriba).** Durante «Mi viaje», el celular del conductor toma una foto sola en cada frenada brusca, aceleración repentina o exceso de velocidad (ver *Mi viaje*). Aquí aparecen en cuanto llegan, sin recargar la página, con el conductor, el tipo de evento, la gravedad y la hora; las que llegaron mientras tenías la pantalla abierta se marcan en rojo. Toca una para verla en grande. Cada usuario ve las mismas fotos que en el historial: el conductor solo las suyas y quien tiene flota asignada solo las de su flota.
+**Fotos de emergencia de la flota (arriba).** Durante «Mi viaje», el celular del conductor toma una foto sola en cada frenada brusca, aceleración repentina o exceso de velocidad (ver *Mi viaje*). Aquí aparecen en cuanto llegan, sin recargar la página, con el conductor, el tipo de evento, la gravedad, la fecha y hora de la foto y **el viaje al que pertenece** (fecha y hora en que empezó); las que llegaron mientras tenías la pantalla abierta se marcan en rojo. Toca una para verla en grande. Cada usuario ve las mismas fotos que en el historial: el conductor solo las suyas y quien tiene flota asignada solo las de su flota.
 
 **Registro manual con la cámara de este equipo (abajo).** Pulsa **Usar la cámara de este equipo** (la cámara ya no se enciende sola al abrir la pestaña):
 
@@ -38,10 +38,10 @@ Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y la
 3. Elige el tipo de evento y el nivel de riesgo, y pulsa **Registrar incidente y alertar**. Si no capturaste una imagen, se toma una del fotograma actual.
 
 ### Mapa de incidentes
-Muestra la ruta de los 10 recorridos más recientes (azul), la posición de los que siguen en curso y cada incidente como un punto por riesgo (verde leve, naranja moderado, rojo grave). Filtra por recorrido y por riesgo; debajo hay la lista con las coordenadas. Un incidente sin puntos GPS no se puede ubicar y se avisa cuántos son.
+Muestra la ruta de los 10 recorridos más recientes (azul), la posición de los que siguen en curso y cada incidente como un punto con **un color por tipo** —frenada brusca en rojo, aceleración repentina en azul, exceso de velocidad en morado (otros tipos en naranja)— y **un tono por gravedad**: claro y pequeño si es leve, medio si es moderado, oscuro y más grande si es grave. Debajo del mapa está la leyenda con los colores. Filtra por recorrido y por riesgo; debajo hay la lista con las coordenadas. Un incidente sin puntos GPS no se puede ubicar y se avisa cuántos son.
 
 ### Campana de notificaciones (arriba a la derecha)
-- El número rojo son las **no leídas**. Pulsa la campana para abrir la lista.
+- El número rojo son las **no leídas**. Pulsa la campana para abrir la lista. En el celular la lista se abre a lo ancho de la pantalla; ciérrala con la **×**, tocando fuera de ella o al cambiar de pestaña.
 - Clic en una notificación la marca como leída; **Marcar como leídas** las marca todas. El estado se conserva al recargar.
 - “En vivo” (verde) significa que recibes avisos al instante; “Sin conexión” (rojo) que se reconectará solo.
 - Tipos: **Nivel de seguridad bajo** e **Incidentes repetidos**, con severidad moderada o grave.
@@ -66,7 +66,9 @@ Durante el viaje, cada frenada brusca, aceleración repentina o exceso de veloci
 A la izquierda, el **resumen de los últimos 30 días**: recorridos, eventos, nivel de seguridad promedio, tendencia de esta semana frente a la anterior, eventos por tipo, conductores con más riesgo y la hora con más eventos. A la derecha, un **chat** para preguntarle a la IA en lenguaje normal («¿Quién es el conductor con más riesgo?», «¿Esta semana vamos mejor o peor?», «¿Qué recomiendas?»), con preguntas sugeridas. El administrador ve todas las flotas; supervisor y gerente, su flota; el conductor, solo sus viajes. Responde Gemini cuando está configurado (`GEMINI_API_KEY` en Render) y, si no, el asistente responde con los mismos datos («Calculado con los datos de la flota»). A Gemini solo se le envía el resumen (nombres y conteos), nunca correos, contraseñas ni ubicaciones.
 
 ### Mis viajes (conductor)
-Lista de tus viajes con fecha, duración y cantidad de eventos. Al tocar uno ves la ruta completa en el mapa con cada evento marcado, la distancia recorrida y el nivel de seguridad del viaje. La ruta se ajusta a las calles (ver *Ruta por las calles* en *Mi viaje*); debajo del mapa dice si quedó ajustada o si se muestra tal como la midió el GPS.
+Lista de tus viajes con fecha, duración y cantidad de eventos. Para encontrar uno, usa **Buscar por fecha** (muestra solo los viajes de ese día) y elígelo en la lista (en el celular, en **Elegir viaje**). Al elegirlo ves la ruta completa en el mapa con cada evento marcado con los colores por tipo y gravedad, la distancia recorrida y el nivel de seguridad del viaje. La ruta se ajusta a las calles (ver *Ruta por las calles* en *Mi viaje*); debajo del mapa dice si quedó ajustada o si se muestra tal como la midió el GPS.
+
+**Ocultar un viaje.** Con **Ocultar este viaje** el viaje sale de tu lista (por ejemplo, un viaje de prueba). **No se borra:** tu supervisor, el ranking y los reportes lo siguen viendo. En la pestaña **Ocultos** están los que ocultaste; con **Mostrar de nuevo** vuelve a tu lista. El viaje en curso no se puede ocultar hasta finalizarlo.
 
 **Ruta por las calles.** El GPS del celular tiene un margen de error de 5 a 50 m, y unir los puntos en línea recta hacía que la ruta pasara por encima de edificios. Ahora la ruta se ajusta a las calles con **OSRM** (motor de rutas libre de OpenStreetMap): en «Mi viaje», cada 30 segundos se ajusta el tramo nuevo, y en «Mis viajes», el viaje completo al abrirlo. A OSRM solo se envían coordenadas, sin nombres, correos ni identificadores. Se usa su servidor público gratuito, que acepta pocas consultas (10 puntos por consulta, una por segundo); si no responde, se dibuja la ruta tal como la midió el GPS. En la prueba del 02/12/2026, con un GPS simulado con 11 m de error promedio, la ruta ajustada quedó en promedio a 1 m de la calle.
 
@@ -122,7 +124,8 @@ Base: `https://driveguard-backend-4uk5.onrender.com`. Autenticación: cabecera `
 | `GET /flotas`, `POST /flotas`, `GET /flotas/miembros`, `PUT /flotas/asignar` | sesión / administrador | Varias flotas (US-34) |
 | `POST /integraciones/clientes`, `GET /integraciones/clientes`, `POST /integraciones/clientes/:id/rotar-clave`, `PUT /integraciones/clientes/:id/desactivar`, `GET /integraciones/webhooks` | administrador | Sistemas externos y sus claves (US-35) |
 | `POST /viajes/iniciar`, `GET /viajes/actual`, `POST /viajes/:id/finalizar` | conductor | Viaje desde el celular: crea o retoma el recorrido en curso y lo cierra |
-| `GET /viajes?limite=30` | conductor | «Mis viajes»: sus recorridos con lecturas, eventos por tipo y cantidad de graves |
+| `GET /viajes?limite=30` (`&ocultos=1` para los ocultos) | conductor | «Mis viajes»: sus recorridos con lecturas, eventos por tipo y cantidad de graves |
+| `PATCH /viajes/:id` `{oculto: true \| false}` | conductor | Oculta un viaje terminado de «Mis viajes» o lo vuelve a mostrar (no borra datos; queda en Auditoría) |
 | `POST /lecturas` `{recorrido_id, velocidad, aceleracion, lat?, lng?}` con token de conductor | conductor | Lectura del celular con GPS; solo en sus propios recorridos; genera alertas de frenada (aceleración ≤ −3), aceleración repentina (≥ +3) y exceso de velocidad |
 | `GET /api/externa/v1/incidentes`, `GET /api/externa/v1/niveles-riesgo` | sistema externo (`x-api-key`) | Datos de su flota, con límite por minuto (US-35, ver `docs/US-35-api-integracion.md`) |
 
