@@ -41,7 +41,7 @@ Datos **sintéticos del simulador** (4 000 recorridos, 1 000 de prueba separados
 |---|---|---|
 | Consultas por recorrido (500 000 lecturas, base local) | de 25–32 ms a 1,3–3,7 ms (≈ 10–20 veces más rápido) tras los índices de H27 | `docs/H27-optimizacion-consultas.md` |
 | Criterio de las consultas históricas | < 2 s | Backlog US-06, US-13, US-24 |
-| **Pendiente:** p50 / p95 de los endpoints en Render | — | `cd backend; $env:API_URL="<url>"; $env:TOKEN="<token admin>"; npm run medir` |
+| p50 / p95 de los endpoints en Render (02/12/2026, 12 endpoints) | p50 entre 164 y 307 ms; **p95 máximo 617 ms** (`/ia/recorridos-recientes`). Cumple el criterio p95 < 1500 ms | `docs/evidencias/US-33-tiempos-endpoints.md` |
 | **Pendiente:** prueba de carga con varias flotas (US-34) | — | `npm run sembrar:flotas` y luego `npm run carga:flotas`, como se explica en `docs/US-34-capacidad-y-escalabilidad.md` |
 
 ## 5. Disponibilidad
@@ -53,7 +53,9 @@ Datos **sintéticos del simulador** (4 000 recorridos, 1 000 de prueba separados
 
 ## 6. Incidentes detectados por el sistema
 
-**Pendiente** (consulta sobre la base de producción, solo lectura):
+Medido el 02/12/2026 con `GET /incidentes/historial` (administrador): **11 incidentes** del 27/11 al 01/12/2026 —9 frenadas bruscas y 2 aceleraciones repentinas; 4 de riesgo alto, 1 medio y 6 bajo—, todos de las pruebas reales con el celular. Detalle en `docs/evidencias/US-33-tiempos-endpoints.md`.
+
+Para el detalle completo (notificaciones y clasificaciones de la IA), consulta de solo lectura sobre la base de producción:
 
 ```sql
 SELECT tipo, nivel_riesgo, count(*) FROM incidentes GROUP BY 1, 2 ORDER BY 3 DESC;
@@ -67,7 +69,7 @@ SELECT fuente, count(*), round(avg(confianza)::numeric, 2) AS confianza_media, r
 | Indicador | Valor medido | Fecha | Quién |
 |---|---|---|---|
 | Disponibilidad del último mes | | | |
-| p95 de `/incidentes/historial` en Render | | | |
+| p95 de `/incidentes/historial` en Render | 409 ms (p50 206 ms) | 02/12/2026 | Medición automática con usuario administrador |
 | Prueba de carga (lecturas/s, errores, p95) | | | |
-| Incidentes detectados (total) | | | |
+| Incidentes detectados (total) | 11 (9 frenadas, 2 aceleraciones) | 02/12/2026 | Consulta `GET /incidentes/historial` |
 | Precisión con datos reales | | | |
