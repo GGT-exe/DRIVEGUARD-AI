@@ -16,7 +16,7 @@ import { MENSAJE_CAMARA, pedirPermisoCamara, permisoCamara, tomarFotoRapida } fr
 //    se marcan en el mapa en el punto donde ocurrieron.
 //  - El viaje se guarda en el servidor: si la página se recarga (por ejemplo, el celular la
 //    descarta al cambiar de pestaña), la ruta y las marcas se recuperan y el viaje se retoma solo.
-//  - US-05: la cámara trasera se enciende solo un instante en cada frenada o aceleración
+//  - US-05: la cámara delantera se enciende solo un instante en cada frenada o aceleración
 //    brusca, toma una foto que viaja con la lectura y se apaga; el supervisor la ve en «Cámara».
 
 const CENTRO = [8.2356, -73.3561] // Ocaña, mientras llega la primera ubicación
@@ -240,7 +240,7 @@ export default function VistaViaje() {
     }
   }, [])
 
-  // ---- Cámara trasera (US-05): se enciende solo un instante para la foto de cada evento ----
+  // ---- Cámara delantera (US-05): se enciende solo un instante para la foto de cada evento ----
   // Dejarla encendida todo el viaje calentaba el celular. Al iniciar el viaje (en el toque del
   // botón) solo se pide el permiso; en cada evento (frenada, aceleración o exceso de velocidad) se enciende, toma la
   // foto y se apaga (≈ 1 s).
@@ -676,7 +676,7 @@ export default function VistaViaje() {
         })}
       </div>
       <p className="field-hint" style={{ marginTop: 10 }}>
-        Pon el teléfono fijo en un soporte del vehículo, con la cámara trasera mirando hacia la vía, y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación, los sensores y la cámara hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba. La cámara no graba video ni queda encendida: se enciende un instante para tomar una foto en cada evento (frenada brusca, aceleración repentina o exceso de velocidad) y se apaga.
+        Pon el teléfono fijo en un soporte del vehículo, con la pantalla y la cámara delantera hacia ti, y mantén esta pantalla abierta: si cambias de aplicación o bloqueas el teléfono, el navegador deja de leer la ubicación, los sensores y la cámara hasta que vuelvas. El viaje no se pierde: al volver, sigue donde iba. La cámara no graba video ni queda encendida: se enciende un instante para tomar una foto en cada evento (frenada brusca, aceleración repentina o exceso de velocidad) y se apaga.
       </p>
     </div>
   )

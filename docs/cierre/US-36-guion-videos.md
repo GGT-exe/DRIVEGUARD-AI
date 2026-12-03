@@ -50,7 +50,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 **Preparación:**
 
 - Un conductor de prueba.
-- Celular con ubicación activada, en un soporte, con la cámara trasera mirando la vía.
+- Celular con ubicación activada, en un soporte, con la pantalla y la cámara delantera hacia el conductor.
 - Lo graba una persona que **no** va manejando, en un lugar seguro y a baja velocidad.
 
 | Tiempo | En pantalla | Narración |
@@ -60,7 +60,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 | 0:35 | Pulsar Iniciar viaje → aceptar los permisos de ubicación, movimiento y cámara | «Pulsa Iniciar viaje. La primera vez, el navegador te pide permiso para la ubicación, el movimiento y la cámara. Acepta los tres; sin ellos no se pueden detectar los eventos.» |
 | 1:00 | Mapa con la ruta que se dibuja; velocidad en pantalla | «Mientras manejas, la ruta se dibuja sobre las calles y ves tu velocidad. Deja la pantalla encendida y la pestaña abierta.» |
 | 1:20 | Mensaje de la cámara: lista | «La cámara no queda encendida todo el tiempo, para que el celular no se caliente. Solo se enciende un instante cuando pasa algo: una frenada brusca, una aceleración repentina o un exceso de velocidad.» |
-| 1:45 | Una frenada de prueba suave → aparece la alerta | «Cuando ocurre un evento, te sale la alerta en la pantalla, el celular toma la foto de la vía y la envía con el evento. Así tu supervisor ve qué pasó y por qué.» |
+| 1:45 | Una frenada de prueba suave → aparece la alerta | «Cuando ocurre un evento, te sale la alerta en la pantalla, el celular toma una foto con la cámara delantera y la envía con el evento. Así tu supervisor ve qué pasó y por qué.» |
 | 2:15 | Detenerse en un lugar seguro → Finalizar viaje | «Al llegar, pulsa Finalizar viaje. El viaje queda guardado con su ruta, sus eventos y tu nivel de seguridad.» |
 | 2:35 | Pestaña Mis viajes con el viaje recién guardado | «En Mis viajes puedes revisarlo cuando quieras. Y recuerda: nunca manipules el celular mientras manejas.» |
 | 2:50 | Pantalla de Mis viajes | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
@@ -77,7 +77,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 | 0:00 | Inicio, con el panel en vivo | «Como supervisor, tu trabajo es reaccionar rápido cuando un conductor tiene un evento de riesgo. DriveGuard te avisa en el momento.» |
 | 0:15 | Llega la alerta y suena la campana | «Cuando un conductor frena de golpe, acelera de repente o pasa el límite de velocidad, te llega una alerta con el tipo de evento y su nivel de riesgo.» |
 | 0:35 | Pestaña Alertas: lista con colores por severidad | «En Alertas las ves todas. El color indica la gravedad: primero atiende las de riesgo alto.» |
-| 0:55 | Pestaña Cámara: grilla de fotos de emergencia → abrir la foto | «En Cámara están las fotos que tomó el celular en cada evento. Ábrela para ver la vía en ese instante: si había tráfico, un obstáculo o si la maniobra fue innecesaria.» |
+| 0:55 | Pestaña Cámara: grilla de fotos de emergencia → abrir la foto | «En Cámara están las fotos que tomó el celular en cada evento. Ábrela para ver al conductor en ese instante: si iba distraído, con el celular en la mano o atento a la vía.» |
 | 1:25 | Volver a Alertas → Marcar como leídas | «Cuando la hayas revisado, pulsa Marcar como leídas para que tu equipo sepa que ya fue atendida.» |
 | 1:45 | Lista de alertas | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
 

@@ -1,5 +1,5 @@
 // US-05 con el celular — fotos de emergencia.
-// En «Mi viaje», el celular del conductor tiene la cámara trasera abierta y, cuando el
+// En «Mi viaje», el celular del conductor usa la cámara delantera y, cuando el
 // acelerómetro detecta una frenada o aceleración brusca, toma una foto y la envía junto
 // con la lectura (POST /lecturas, campo `imagen`). El backend la guarda en el incidente
 // que crea esa lectura y avisa en vivo que el incidente trae foto.

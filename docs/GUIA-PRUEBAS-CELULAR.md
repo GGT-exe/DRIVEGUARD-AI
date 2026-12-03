@@ -12,7 +12,7 @@ antes solo funcionaban con el simulador. No se necesita instalar ninguna aplicac
 | Velocidad y ruta | GPS, cada segundo | Geolocalización del navegador |
 | Frenada brusca / aceleración repentina | **Acelerómetro** del teléfono; el GPS confirma si la velocidad bajó (frenada) o subió (arranque) | Sensor de movimiento del navegador (DeviceMotion) |
 | Exceso de velocidad | Velocidad del GPS contra el límite configurado | — |
-| Foto de la emergencia (US-05) | **Cámara trasera** del teléfono: se enciende un instante y toma una foto en cada frenada, aceleración repentina o exceso de velocidad | Cámara del navegador (getUserMedia) |
+| Foto de la emergencia (US-05) | **Cámara delantera** del teléfono (la de la pantalla): se enciende un instante y toma una foto en cada frenada, aceleración repentina o exceso de velocidad | Cámara del navegador (getUserMedia) |
 
 - **«Mi viaje» (rol conductor):** al abrir la pantalla ya muestra **«Estás en: calle, barrio, ciudad»** y el punto
   azul «Estás aquí» en el mapa. Al pulsar **Iniciar viaje** envía velocidad, ubicación y eventos al servidor.

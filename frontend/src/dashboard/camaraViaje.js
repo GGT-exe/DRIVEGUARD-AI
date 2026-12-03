@@ -1,7 +1,7 @@
 // US-05 con el celular — cámara de «Mi viaje».
 // La cámara NO queda encendida durante el viaje (calentaba el celular y gastaba batería):
 // al iniciar el viaje solo se pide el permiso; en cada evento (frenada brusca, aceleración
-// repentina o exceso de velocidad) la cámara trasera se enciende un instante, toma una foto y se apaga.
+// repentina o exceso de velocidad) la cámara delantera se enciende un instante, toma una foto y se apaga.
 // La foto viaja con la lectura al backend. Toma alrededor de 1 segundo desde el evento.
 
 const ANCHO_MAXIMO = 960        // px: suficiente para ver la escena y liviano para enviar (~100-200 KB)
@@ -11,8 +11,8 @@ const ESPERA_EXPOSICION_MS = 600 // la cámara ajusta la luz al encender; antes 
 
 const pausa = (ms) => new Promise((res) => setTimeout(res, ms))
 
-/** Pide la cámara trasera. Devuelve el stream o lanza un error con `motivo` legible. */
-export async function abrirCamaraTrasera() {
+/** Pide la cámara delantera. Devuelve el stream o lanza un error con `motivo` legible. */
+export async function abrirCamaraDelantera() {
   if (!navigator.mediaDevices?.getUserMedia) {
     const e = new Error('Este navegador no permite usar la cámara')
     e.motivo = 'sin_soporte'
@@ -20,7 +20,7 @@ export async function abrirCamaraTrasera() {
   }
   try {
     return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     })
   } catch (err) {
@@ -38,7 +38,7 @@ export function cerrarCamara(stream) {
 
 /** Al iniciar el viaje (en el toque del botón): pide el permiso y apaga la cámara de inmediato. */
 export async function pedirPermisoCamara() {
-  cerrarCamara(await abrirCamaraTrasera())
+  cerrarCamara(await abrirCamaraDelantera())
 }
 
 /** Permiso ya dado, negado o por preguntar, sin encender la cámara (null si el navegador no lo dice). */
@@ -71,7 +71,7 @@ async function esperarImagen(video) {
 let fotoEnCurso = null
 
 /**
- * Enciende la cámara trasera, toma una foto y la apaga. Si ya se está tomando una, devuelve
+ * Enciende la cámara delantera, toma una foto y la apaga. Si ya se está tomando una, devuelve
  * esa misma. Resuelve con la foto (data URL) o null; lanza el error de la cámara (con `motivo`).
  * @param {HTMLVideoElement} video  elemento oculto donde se recibe la imagen
  */
@@ -80,7 +80,7 @@ export function tomarFotoRapida(video, canvas) {
   fotoEnCurso = (async () => {
     let stream = null
     try {
-      stream = await abrirCamaraTrasera()
+      stream = await abrirCamaraDelantera()
       video.muted = true
       video.playsInline = true
       video.srcObject = stream
@@ -103,7 +103,7 @@ export const MENSAJE_CAMARA = {
   tomando: 'Tomando la foto…',
   preguntar: 'Falta el permiso: toca «Activar cámara»',
   denegada: 'Sin permiso: el viaje sigue, pero sin fotos. Permite la cámara en los ajustes del navegador para este sitio',
-  sin_camara: 'No se encontró la cámara trasera: el viaje sigue sin fotos',
+  sin_camara: 'No se encontró la cámara delantera: el viaje sigue sin fotos',
   sin_soporte: 'Este navegador no permite usar la cámara: el viaje sigue sin fotos',
   error: 'No se pudo usar la cámara (otra aplicación puede estar usándola): el viaje sigue sin fotos',
 }

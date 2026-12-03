@@ -29,7 +29,7 @@ Cuando el nivel de seguridad de un recorrido cae bajo el umbral (por defecto 50)
 El administrador puede bajar la sensibilidad en *Umbrales* (por ejemplo, frenada brusca desde −3,5 en vez de −3).
 
 **¿La cámara del celular graba video?**
-No, y tampoco queda encendida (eso calentaba el celular). Durante «Mi viaje» la cámara trasera solo se enciende un instante cuando ocurre un evento —frenada brusca, aceleración repentina o exceso de velocidad—, toma **una foto** y se apaga. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
+No, y tampoco queda encendida (eso calentaba el celular). Durante «Mi viaje» la cámara delantera solo se enciende un instante cuando ocurre un evento —frenada brusca, aceleración repentina o exceso de velocidad—, toma **una foto** y se apaga. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
 
 **¿Por qué el Asistente IA a veces dice «Calculado con los datos de la flota»?**
 Porque esa vez no respondió Gemini (cupo gratuito agotado, demora o sin clave configurada) y el sistema respondió con los mismos datos. La respuesta es correcta, pero más corta. Cuando responde la IA, debajo dice «IA (Gemini)».
