@@ -40,6 +40,8 @@ Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y la
 ### Mapa de incidentes
 Muestra la ruta de los 10 recorridos más recientes (azul), la posición de los que siguen en curso y cada incidente como un punto con **un color por tipo** —frenada brusca en rojo, aceleración repentina en azul, exceso de velocidad en morado (otros tipos en naranja)— y **un tono por gravedad**: claro y pequeño si es leve, medio si es moderado, oscuro y más grande si es grave. Debajo del mapa está la leyenda con los colores. Filtra por recorrido y por riesgo; debajo hay la lista con las coordenadas. Un incidente sin puntos GPS no se puede ubicar y se avisa cuántos son.
 
+**Panel del viaje (US-44).** Al elegir un recorrido aparece su panel con conductor, vehículo, fechas, nivel de seguridad, excesos, frenadas e incidentes. El gerente y el administrador pueden **Editar** (conductor, vehículo, inicio, fin y notas) y **Eliminar** el viaje; el supervisor solo consulta. Cada acción pide un **motivo** (mínimo 10 caracteres) y, para eliminar, escribir el código del viaje (por ejemplo `VJ-BDD0A19D`). Eliminar no borra nada: el viaje deja de verse en el mapa, el historial, los comparativos, el ranking, los reportes, la IA y las fotos, pero se conserva para la auditoría. **Historial de cambios** muestra quién hizo cada cambio, con qué rol, cuándo, el motivo, el antes y el después y el impacto en el nivel de seguridad, y se exporta a Excel y PDF. El nivel de seguridad no se edita: siempre se calcula con las lecturas.
+
 ### Campana de notificaciones (arriba a la derecha)
 - El número rojo son las **no leídas**. Pulsa la campana para abrir la lista. En el celular la lista se abre a lo ancho de la pantalla; ciérrala con la **×**, tocando fuera de ella o al cambiar de pestaña.
 - Clic en una notificación la marca como leída; **Marcar como leídas** las marca todas. El estado se conserva al recargar.
@@ -52,8 +54,14 @@ Elige **Conductor** o **Vehículo**, un rango de fechas opcional y pulsa **Consu
 ### Configuración de umbrales (administrador)
 Cuatro valores: nivel de seguridad bajo (0–100), incidentes repetidos (1–50), frenada brusca (−10 a −0,5) y frenada grave (−20 a −1, debe ser menor que la brusca). Los errores se muestran bajo cada campo. **Guardar cambios** aplica los valores de inmediato; **Restablecer valores por defecto** solo rellena el formulario (hay que guardar).
 
+**Al guardar (US-45)** se muestra cada cambio con su valor anterior y el nuevo y se pide un **motivo** (mínimo 10 caracteres). **El cambio solo aplica a lecturas nuevas; el historial no se modifica:** cada incidente y notificación guarda el umbral con el que se evaluó (los anteriores a esta regla dicen «Umbral no registrado» en Historial). Debajo está el **Historial de cambios de umbrales** (fecha y hora de Colombia, cuenta, umbral, anterior → nuevo y motivo), con filtros por umbral y por usuario. Un intento sin permiso o con un valor inválido no cambia nada y queda registrado como intento denegado.
+
 ### Historial de auditoría (administrador)
-Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registro de usuario, creación de usuario, cambio de rol, desactivación, cambio de configuración, exportaciones, claves de sistemas externos). Filtra por usuario, acción y fechas; 20 filas por página con **Anterior / Siguiente**.
+Tabla de quién hizo qué y cuándo (inicio de sesión, intento fallido, registro de usuario, creación de usuario, cambio de rol, desactivación, cambio de configuración, exportaciones, claves de sistemas externos). Filtra por usuario, acción y fechas; 20 filas por página con **Anterior / Siguiente**. Incluye también los cambios a los viajes (editado, eliminado, restaurado, borrado) con su motivo y rol.
+
+Arriba, **Informe de auditoría** (US-46): elige el periodo (y, si quieres, el responsable del área y el Product Owner) y pulsa **Generar informe de auditoría**. Se descargan el Word y el Excel de las plantillas de DriveGuard-AI llenos con los datos reales del periodo: controles evaluados, hallazgos, matriz de riesgos y plan de acción. La IA (Gemini) solo redacta la conclusión y los hallazgos con esos datos; las cifras, resultados y severidades salen de los registros.
+
+Debajo, **Viajes eliminados** (US-44): cada viaje eliminado con su motivo; **Restaurar** lo devuelve a todas las pantallas y **Borrar** lo elimina definitivamente (viaje, lecturas, ruta, incidentes con sus imágenes y alertas), con motivo y el código del viaje. Lo borrado queda descrito en la auditoría, sin las imágenes. Los registros de auditoría no se pueden editar ni borrar desde la aplicación.
 
 ### Mi viaje (conductor, en el celular)
 Abre el dashboard **con https** en el celular y entra como conductor: al permitir la ubicación ves «Estás en: calle, barrio, ciudad» y tu punto en el mapa. Pulsa **Iniciar viaje** (en iPhone permite también el sensor de movimiento). El GPS da la ruta y la velocidad; el **acelerómetro** detecta frenadas bruscas y aceleraciones repentinas (US-02 y US-03). Las alertas de frenada, aceleración y exceso de velocidad aparecen en grande y el teléfono vibra. Mantén la pantalla abierta durante el viaje y pulsa **Finalizar viaje** al terminar. Guía completa: `docs/GUIA-PRUEBAS-CELULAR.md`.
@@ -96,6 +104,7 @@ Base: `https://driveguard-backend-4uk5.onrender.com`. Autenticación: cabecera `
 | `POST /recuperar/restablecer` `{correo, codigo, nueva_contrasena}` | público | Cambia la contraseña con el código (un solo uso, 5 intentos) |
 | `GET /configuracion` | sesión | Lista `[{clave, valor}]` |
 | `PUT /configuracion/:clave` `{valor, motivo}` | administrador | Cambia un umbral: motivo obligatorio (10+ caracteres), validado con zod y por rango; el cambio y su auditoría van en la misma transacción. Solo aplica a lecturas nuevas: lo ya guardado conserva su `umbral_aplicado`. Los intentos sin permiso o inválidos quedan como `umbral_intento_denegado` |
+| `POST /auditoria/informe` `{desde, hasta, responsable_area?, product_owner?}` | administrador | Informe de auditoría (Word y Excel de las plantillas) con los datos del periodo; ver `docs/evidencias/US-46-informe-auditoria-ia.md` |
 | `GET /configuracion/historial?clave=&usuario_id=&incluir_denegados=1` | administrador | Historial de cambios de umbrales (fecha en hora de Colombia, cuenta, anterior → nuevo, motivo) |
 | `GET /conductores`, `GET /vehiculos/tipos` | sesión | Catálogos |
 | `GET /recorridos?pagina&limite` | sesión | Recorridos paginados |

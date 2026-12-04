@@ -22,7 +22,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 | 3 | Atender una alerta y ver la foto del evento | Supervisor | Computador | 2 min |
 | 4 | Historial, mapa y Mis viajes | Supervisor y conductor | Computador | 2 min |
 | 5 | Preguntarle al Asistente IA | Todos | Computador | 2 min |
-| 6 | Decidir con el ranking y los reportes | Gerente | Computador | 3 min |
+| 6 | Decidir con el ranking y los reportes, y corregir un viaje | Gerente | Computador | 3 min |
 | 7 | Administrar usuarios, flotas y umbrales | Administrador | Computador | 3 min |
 
 ---
@@ -92,7 +92,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 |---|---|---|
 | 0:00 | Historial (supervisor) | «Para encontrar patrones, por ejemplo un conductor que frena brusco siempre en la misma zona, usa el Historial.» |
 | 0:15 | Filtrar por conductor, tipo de vehículo y fechas | «Filtra por conductor, por tipo de vehículo o por un rango de fechas. La lista muestra cada evento con su hora y su nivel de riesgo.» |
-| 0:40 | Pestaña Mapa: puntos por color | «En el Mapa ves dónde ocurrieron. Rojo es riesgo alto, amarillo medio y verde bajo. Si varios puntos se juntan en una esquina, ahí hay un punto peligroso.» |
+| 0:40 | Pestaña Mapa: puntos por color | «En el Mapa ves dónde ocurrieron. Cada tipo tiene su color: frenada en rojo, aceleración en azul y exceso de velocidad en morado; cuanto más oscuro y grande el punto, más grave fue. Si varios puntos se juntan en una esquina, ahí hay un punto peligroso. Al elegir un recorrido ves su historial de cambios: quién lo corrigió, cuándo y por qué.» |
 | 1:05 | Cerrar sesión → entrar como conductor → Mis viajes | «El conductor no ve el mapa de toda la flota, pero sí sus propios viajes.» |
 | 1:20 | Abrir un viaje: ruta ajustada a las calles, eventos y nivel de seguridad | «En Mis viajes elige un viaje: ves la ruta sobre las calles, dónde ocurrió cada evento y tu nivel de seguridad. Úsalo para mejorar en el próximo viaje.» |
 | 1:45 | Detalle del viaje | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
@@ -115,7 +115,7 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 
 ---
 
-## Video 6 — Decidir con el ranking y los reportes (3 min · gerente)
+## Video 6 — Decidir con el ranking y los reportes, y corregir un viaje (3 min · gerente)
 
 **Objetivo:** que el gerente sepa a quién intervenir primero y cómo llevar los datos a una reunión.
 **Preparación:** un gerente de prueba y un correo de prueba para el envío programado.
@@ -128,7 +128,8 @@ de prueba. Nunca se muestran datos reales de conductores, contraseñas ni claves
 | 1:05 | Pestaña Comparativo: por conductor y por vehículo | «En Comparativo ves el nivel de seguridad por conductor o por vehículo. Sirve para detectar un vehículo que falla, no solo a una persona.» |
 | 1:35 | Pestaña Reportes → exportar PDF → exportar Excel | «En Reportes descargas el informe de la flota: en PDF para presentarlo y en Excel para trabajar los números.» |
 | 2:05 | Pulsar «Recibir este reporte por correo cada lunes» | «Y si quieres recibirlo sin entrar a la plataforma, pulsa “Recibir este reporte por correo cada lunes”: te llega cada semana con los datos al día.» |
-| 2:35 | Reporte descargado | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
+| 2:35 | Pestaña Mapa → elegir un recorrido → Editar (cambiar la nota) y ver «Historial de cambios» | «Si un viaje quedó mal registrado, elígelo en el Mapa y pulsa Editar o Eliminar. Siempre se pide el motivo, y en el historial del viaje queda quién hizo el cambio y cuándo. Eliminar no borra los datos: el viaje deja de verse en los reportes y el administrador lo puede restaurar.» |
+| 3:05 | Historial de cambios del viaje | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
 
 ---
 
@@ -143,8 +144,8 @@ borran al terminar.
 | 0:00 | Pestaña Usuarios con la tabla de permisos por rol | «El administrador decide quién entra y qué puede ver. Empecemos por los usuarios.» |
 | 0:15 | Crear un supervisor de prueba | «Crea el usuario y asígnale su rol. Abajo está la tabla de lo que puede hacer cada rol. Los conductores, en cambio, se registran solos desde el login.» |
 | 0:45 | Pestaña Flotas → crear flota → asignar conductor, vehículo y supervisor | «Con las flotas separas la operación: cada supervisor y cada gerente ven solo las alertas de su flota. Crea la flota y asígnale conductores, vehículos y usuarios.» |
-| 1:25 | Pestaña Umbrales → cambiar un valor (por ejemplo, el límite de velocidad) → Guardar | «En Umbrales defines desde cuándo un evento es riesgoso: la fuerza de una frenada, de una aceleración o el límite de velocidad. Ajusta los valores a tu operación; el celular de los conductores usa el límite nuevo.» |
-| 2:05 | Pestaña Auditoría: ver el cambio recién hecho | «Todo cambio queda en Auditoría: quién lo hizo, qué cambió y cuándo. Así hay control y nada se modifica sin dejar rastro.» |
+| 1:25 | Pestaña Umbrales → cambiar un valor (por ejemplo, el límite de velocidad) → Guardar | «En Umbrales defines desde cuándo un evento es riesgoso: la fuerza de una frenada, de una aceleración o el límite de velocidad. Al guardar confirmas el valor anterior y el nuevo y escribes el motivo. El cambio solo aplica a las lecturas nuevas: lo que ya pasó conserva el umbral con que se evaluó, y abajo queda el historial de cambios.» |
+| 2:05 | Pestaña Auditoría: ver el cambio recién hecho | «Todo cambio queda en Auditoría: quién lo hizo, qué cambió y cuándo. Arriba están los viajes eliminados: desde aquí se restauran o, con el código del viaje, se borran definitivamente. Así hay control y nada se modifica sin dejar rastro.» |
 | 2:35 | Devolver el umbral a su valor y borrar los datos de prueba | «Si algo no funciona, revisa las preguntas frecuentes o escribe a soporte.» |
 
 ---

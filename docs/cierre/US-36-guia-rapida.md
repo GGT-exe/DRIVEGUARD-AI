@@ -23,7 +23,7 @@ Una página por rol. Para el detalle de cada pantalla ver el manual `docs/H25-ma
 1. Ingresa con el correo y la contraseña que te dio el administrador.
 2. **Campana (arriba a la derecha):** notificaciones críticas en vivo (nivel de seguridad bajo, incidentes repetidos). Márcalas como leídas al atenderlas.
 3. **Alertas:** lo que pasa en este momento en tu flota.
-4. **Mapa:** elige un recorrido; cada marcador tiene el color de su tipo (frenada rojo, aceleración azul, exceso morado) y un tono más oscuro y grande cuanto más grave es (leyenda debajo del mapa).
+4. **Mapa:** elige un recorrido; cada marcador tiene el color de su tipo (frenada rojo, aceleración azul, exceso morado) y un tono más oscuro y grande cuanto más grave es (leyenda debajo del mapa). Al elegir un recorrido ves su panel y su **Historial de cambios** (quién lo editó o eliminó, cuándo y por qué).
 5. **Historial:** filtra por conductor, tipo de vehículo y fechas.
 6. **Cámara:** arriba ves al instante las fotos que toma el celular del conductor en cada frenada, aceleración repentina o exceso de velocidad; cada foto dice el conductor, la fecha y hora y **de qué viaje es**; toca una para verla en grande. Abajo puedes registrar un incidente a mano con la cámara de tu equipo.
 7. **Asistente IA:** resumen de tu flota de los últimos 30 días y preguntas en lenguaje normal («¿Qué conductor debería recibir capacitación primero?»). Si debajo dice «IA (Gemini)», respondió la inteligencia artificial; si dice «Calculado con los datos de la flota», respondió el sistema con los datos.
@@ -37,6 +37,7 @@ Todo lo del supervisor, y además:
 2. **Comparativo:** nivel de seguridad por conductor o vehículo en un rango de fechas.
 3. **Reportes:** descarga en PDF o Excel. Activa *Recibir reporte por correo* para que llegue solo cada lunes.
 4. **Panel de IA (Inicio):** clasificación de cada recorrido con su confianza y una explicación corta.
+5. **Corregir o eliminar un viaje (Mapa):** elige el recorrido y pulsa **Editar** (conductor, vehículo, fechas, notas) o **Eliminar**. Siempre se pide un motivo y queda en el historial del viaje. Eliminar lo oculta de todas las pantallas sin borrar los datos.
 
 ## Administrador
 
@@ -44,8 +45,8 @@ Todo lo del gerente, y además:
 
 1. **Usuarios:** crea usuarios, asigna el rol (supervisor, gerente, administrador) y desactiva a quien ya no deba entrar.
 2. **Flotas:** crea flotas y asigna conductores, vehículos y usuarios.
-3. **Umbrales:** cambia desde qué valor se considera frenada brusca, exceso de velocidad o evento crítico. Los valores fuera de rango se rechazan.
-4. **Auditoría:** quién hizo qué y cuándo (inicios de sesión, cambios de rol, exportaciones, cambios de umbral).
+3. **Umbrales:** cambia desde qué valor se considera frenada brusca, exceso de velocidad o evento crítico. Los valores fuera de rango se rechazan. Antes de guardar confirmas el valor anterior y el nuevo y escribes el motivo. El cambio solo aplica a lecturas nuevas: lo ya registrado no se modifica. Debajo está el historial de cambios de umbrales.
+4. **Auditoría:** quién hizo qué y cuándo (inicios de sesión, cambios de rol, exportaciones, cambios de umbral y de viajes). Arriba, **Generar informe de auditoría**: eliges el periodo y descargas el Word y el Excel de auditoría llenos con los datos reales. Luego, en **Viajes eliminados**, puedes **Restaurar** un viaje o **Borrar** definitivamente (con motivo y el código del viaje).
 5. **Sistemas externos (US-35):** da de alta un sistema de la empresa y entrégale su clave. Ver `docs/US-35-api-integracion.md`.
 6. **Respaldos:** revisa cada lunes en GitHub → Actions que el *Respaldo de base de datos* del domingo terminó en verde.
 

@@ -65,6 +65,12 @@ No hubo recorridos en ese periodo. Es el comportamiento esperado.
 **¿Se guardan copias de la información?**
 Sí, cada domingo. El respaldo se prueba restaurándolo automáticamente y se guarda 90 días.
 
+**¿Se puede corregir o eliminar un viaje?**
+Sí, el gerente y el administrador desde el Mapa (elige el recorrido → **Editar** o **Eliminar**), siempre con un motivo. Eliminar no borra los datos: el viaje deja de verse en todas las pantallas y el administrador lo puede restaurar en Auditoría → Viajes eliminados. El borrado definitivo solo lo hace el administrador, sobre un viaje ya eliminado y escribiendo su código. Todo queda en el historial de cambios del viaje.
+
+**Si se cambia un umbral, ¿cambian los eventos que ya pasaron?**
+No. Cada incidente y notificación guarda el umbral con el que se clasificó cuando ocurrió, y el nivel de seguridad, el ranking y el comparativo no dependen de los umbrales de la pantalla. El valor nuevo solo aplica a las lecturas que lleguen después. Los eventos anteriores a esta regla dicen «Umbral no registrado». Cada cambio de umbral queda en su historial con la cuenta, la fecha y hora, el valor anterior y el nuevo y el motivo.
+
 **¿Quién puede ver lo que hago?**
 El administrador ve en *Auditoría* los inicios de sesión, exportaciones y cambios de configuración. Esos registros no se pueden editar ni borrar.
 
