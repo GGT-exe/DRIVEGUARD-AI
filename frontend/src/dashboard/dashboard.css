@@ -428,3 +428,5 @@ tr.clickrow { cursor: pointer; }
 /* ---------- informe de auditoría ---------- */
 .informe-form { display: flex; flex-direction: column; gap: 12px; }
 .informe-resultado { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 13px; }
+
+.flota-accion { padding: 0 16px 14px; }

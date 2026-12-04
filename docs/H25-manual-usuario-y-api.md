@@ -23,7 +23,7 @@ El menú de la izquierda muestra solo lo que tu rol puede usar. Si escribes en l
 | Reportes (exportar PDF / Excel, envío por correo) | No | No | Sí | Sí (y "Generar ahora") |
 | Umbrales | No | No | No | Sí |
 | Auditoría | No | No | No | Sí |
-| Flotas | No | No | No | Sí |
+| Flotas | No | No | Sí (editar y eliminar) | Sí |
 | Usuarios y permisos | No | No | No | Sí |
 
 Si el supervisor o el gerente tienen una flota asignada, solo ven los datos y las alertas de esa flota.
@@ -80,6 +80,8 @@ Lista de tus viajes con fecha, duración y cantidad de eventos. Para encontrar u
 
 **Ruta por las calles.** El GPS del celular tiene un margen de error de 5 a 50 m, y unir los puntos en línea recta hacía que la ruta pasara por encima de edificios. Ahora la ruta se ajusta a las calles con **OSRM** (motor de rutas libre de OpenStreetMap): en «Mi viaje», cada 30 segundos se ajusta el tramo nuevo, y en «Mis viajes», el viaje completo al abrirlo. A OSRM solo se envían coordenadas, sin nombres, correos ni identificadores. Se usa su servidor público gratuito, que acepta pocas consultas (10 puntos por consulta, una por segundo); si no responde, se dibuja la ruta tal como la midió el GPS. En la prueba del 02/12/2026, con un GPS simulado con 11 m de error promedio, la ruta ajustada quedó en promedio a 1 m de la calle.
 
+**Flotas (US-34 y US-47).** El administrador crea flotas y asigna conductores, vehículos y usuarios. El administrador y el gerente pueden **Editar** una flota (nombre y descripción) y **Eliminarla**; un gerente con flota asignada solo gestiona la suya. Cada acción pide un **motivo** (mínimo 10 caracteres) y queda en la auditoría con la cuenta, la fecha y hora, la IP, el antes y el después. Solo se puede eliminar una flota **vacía**: si tiene conductores, vehículos, usuarios o sistemas externos, el sistema dice cuántos y hay que moverlos antes; para confirmar se escribe el nombre exacto de la flota.
+
 ### Usuarios y permisos (administrador)
 **+ Agregar usuario** crea un usuario con el rol que elijas (conductor, supervisor, gerente o administrador). En la lista, cambia el **rol** con el selector de cada fila o pulsa **Desactivar** para que esa persona ya no pueda iniciar sesión (**Activar** lo revierte). Tu propio usuario no se puede desactivar ni perder el rol de administrador. Quien cambie de rol debe volver a iniciar sesión para verlo.
 
@@ -132,6 +134,7 @@ Base: `https://driveguard-backend-4uk5.onrender.com`. Autenticación: cabecera `
 | `GET /ia/resumen-flota` | sesión | Resumen de los últimos 30 días según el rol (conductor: sus viajes; flota del usuario; administrador: todas) |
 | `POST /ia/preguntar` `{pregunta}` | sesión | Respuesta del asistente (Gemini, o con los datos si Gemini no está disponible). Máx. 500 caracteres |
 | `GET /flotas`, `POST /flotas`, `GET /flotas/miembros`, `PUT /flotas/asignar` | sesión / administrador | Varias flotas (US-34) |
+| `PATCH /flotas/:id` `{nombre?, descripcion?, motivo}`, `DELETE /flotas/:id` `{motivo, confirmacion}` | administrador / gerente (con flota asignada, solo la suya) | Editar y eliminar flotas (US-47): eliminar solo si está vacía (409 con cuántos miembros tiene); auditado |
 | `POST /integraciones/clientes`, `GET /integraciones/clientes`, `POST /integraciones/clientes/:id/rotar-clave`, `PUT /integraciones/clientes/:id/desactivar`, `GET /integraciones/webhooks` | administrador | Sistemas externos y sus claves (US-35) |
 | `POST /viajes/iniciar`, `GET /viajes/actual`, `POST /viajes/:id/finalizar` | conductor | Viaje desde el celular: crea o retoma el recorrido en curso y lo cierra |
 | `GET /viajes?limite=30` (`&ocultos=1` para los ocultos) | conductor | «Mis viajes»: sus recorridos con lecturas, eventos por tipo y cantidad de graves |

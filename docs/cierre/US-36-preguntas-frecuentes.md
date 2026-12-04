@@ -12,7 +12,7 @@ En el login pulsa **¿Olvidaste tu contraseña?**: llega un código de 6 dígito
 El servidor está en un plan gratuito que se duerme tras 15 minutos sin uso. Despierta en menos de 1 minuto.
 
 **¿Por qué no veo la pestaña Ranking / Reportes / Umbrales?**
-Cada rol ve solo lo que puede usar. Ranking, Comparativo y Reportes son para gerente y administrador; Umbrales, Auditoría, Flotas y Usuarios solo para administrador.
+Cada rol ve solo lo que puede usar. Ranking, Comparativo y Reportes son para gerente y administrador; Flotas para gerente (editar y eliminar) y administrador; Umbrales, Auditoría y Usuarios solo para administrador.
 
 ## Alertas y riesgo
 
@@ -70,6 +70,9 @@ Corregirlo, sí: el gerente y el administrador desde el Mapa (elige el recorrido
 
 **Si se cambia un umbral, ¿cambian los eventos que ya pasaron?**
 No. Cada incidente y notificación guarda el umbral con el que se clasificó cuando ocurrió, y el nivel de seguridad, el ranking y el comparativo no dependen de los umbrales de la pantalla. El valor nuevo solo aplica a las lecturas que lleguen después. Los eventos anteriores a esta regla dicen «Umbral no registrado». Cada cambio de umbral queda en su historial con la cuenta, la fecha y hora, el valor anterior y el nuevo y el motivo.
+
+**¿Cómo edito o elimino una flota?**
+En la pestaña **Flotas** (administrador y gerente): **Editar** cambia el nombre o la descripción; **Eliminar** borra la flota, pero solo si está vacía. Si tiene conductores, vehículos o usuarios, el sistema dice cuántos y hay que moverlos antes a otra flota o a «Sin flota». Siempre se pide un motivo y queda en la auditoría.
 
 **¿Quién puede ver lo que hago?**
 El administrador ve en *Auditoría* los inicios de sesión, exportaciones y cambios de configuración. Esos registros no se pueden editar ni borrar.

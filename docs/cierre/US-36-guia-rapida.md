@@ -38,13 +38,14 @@ Todo lo del supervisor, y además:
 3. **Reportes:** descarga en PDF o Excel. Activa *Recibir reporte por correo* para que llegue solo cada lunes.
 4. **Panel de IA (Inicio):** clasificación de cada recorrido con su confianza y una explicación corta.
 5. **Corregir un viaje (Mapa):** elige el recorrido y pulsa **Editar** (conductor, vehículo, fechas, notas). Siempre se pide un motivo y queda registrado. Eliminar un viaje y ver su historial de cambios es solo del administrador.
+6. **Flotas:** edita el nombre o la descripción de una flota, o elimínala si está vacía (con motivo y escribiendo su nombre). Si tienes flota asignada, solo gestionas la tuya.
 
 ## Administrador
 
 Todo lo del gerente, y además:
 
 1. **Usuarios:** crea usuarios, asigna el rol (supervisor, gerente, administrador) y desactiva a quien ya no deba entrar.
-2. **Flotas:** crea flotas y asigna conductores, vehículos y usuarios.
+2. **Flotas:** crea, edita y elimina flotas (solo vacías, con motivo) y asigna conductores, vehículos y usuarios.
 3. **Umbrales:** cambia desde qué valor se considera frenada brusca, exceso de velocidad o evento crítico. Los valores fuera de rango se rechazan. Antes de guardar confirmas el valor anterior y el nuevo y escribes el motivo. El cambio solo aplica a lecturas nuevas: lo ya registrado no se modifica. Debajo está el historial de cambios de umbrales.
 4. **Auditoría:** quién hizo qué y cuándo (inicios de sesión, cambios de rol, exportaciones, cambios de umbral y de viajes). Arriba, **Generar informe de auditoría**: eliges el periodo y descargas el Word y el Excel de auditoría llenos con los datos reales. Luego, en **Viajes eliminados**, puedes **Restaurar** un viaje o **Borrar** definitivamente (con motivo y el código del viaje). Solo tú puedes eliminar un viaje (Mapa → elegir el recorrido → **Eliminar**) y ver su **Historial de cambios**.
 5. **Sistemas externos (US-35):** da de alta un sistema de la empresa y entrégale su clave. Ver `docs/US-35-api-integracion.md`.

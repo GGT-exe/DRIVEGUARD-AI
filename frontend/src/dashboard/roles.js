@@ -50,7 +50,8 @@ export const PESTANAS = [
   { id: 'reportes', etiqueta: 'Reportes', icono: 'reporte', roles: GERENCIA, titulo: 'Reportes', sub: 'Consulta y exporta los reportes periódicos en PDF o Excel.' },
   { id: 'umbrales', etiqueta: 'Umbrales', icono: 'ajustes', roles: SOLO_ADMIN, titulo: 'Configuración de umbrales', sub: 'Valores a partir de los cuales el sistema clasifica el riesgo y notifica.' },
   { id: 'auditoria', etiqueta: 'Auditoría', icono: 'escudo', roles: SOLO_ADMIN, titulo: 'Historial de auditoría', sub: 'Quién hizo qué y cuándo en el sistema.' },
-  { id: 'flotas', etiqueta: 'Flotas', icono: 'camion', roles: SOLO_ADMIN, titulo: 'Flotas', sub: 'Crea flotas y asigna conductores, vehículos y usuarios. Cada flota ve solo sus alertas.' },
+  // Flotas: el administrador crea, asigna, edita y elimina; el gerente edita y elimina (si tiene flota, solo la suya).
+  { id: 'flotas', etiqueta: 'Flotas', icono: 'camion', roles: GERENCIA, titulo: 'Flotas', sub: 'Crea, edita y elimina flotas y asigna conductores, vehículos y usuarios. Cada flota ve solo sus alertas.' },
   { id: 'usuarios', etiqueta: 'Usuarios', icono: 'usuarios', roles: SOLO_ADMIN, titulo: 'Usuarios y permisos', sub: 'Usuarios del sistema y qué puede hacer cada rol.' },
 ]
 
@@ -61,7 +62,7 @@ export function pestanasPara(usuario) {
 
 export const PERMISOS_POR_ROL = [
   { rol: 'Administrador', desc: 'Acceso total: umbrales, auditoría, usuarios, flotas, reportes y todo el monitoreo. Ve todas las flotas.' },
-  { rol: 'Gerente', desc: 'Monitoreo completo, ranking de riesgo, comparativo y reportes (también por correo). Si tiene flota asignada, solo ve esa flota.' },
+  { rol: 'Gerente', desc: 'Monitoreo completo, ranking de riesgo, comparativo y reportes (también por correo); edita viajes y edita o elimina flotas. Si tiene flota asignada, solo ve y gestiona esa flota.' },
   { rol: 'Supervisor', desc: 'Cámara, mapa, alertas e historial de incidentes, solo de su flota si tiene una asignada. No ve ranking, comparativos ni reportes.' },
   { rol: 'Conductor', desc: 'Se registra solo desde el login. Mi viaje (su celular envía el GPS y recibe las alertas en vivo), y consulta Inicio, Cámara, Alertas e Historial con sus propios datos. No ve el Mapa de incidentes de la flota ni administra usuarios, umbrales o reportes.' },
 ]
