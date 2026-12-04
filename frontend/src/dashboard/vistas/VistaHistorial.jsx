@@ -6,6 +6,16 @@ import { useCarga } from '../useCarga'
 const POR_PAGINA = 20
 const VACIO = { conductor_id: '', tipo_vehiculo: '', fecha_inicio: '', fecha_fin: '' }
 
+// Umbral con el que se clasificó el incidente al ocurrir (guardado en el incidente).
+// Los incidentes anteriores a esta regla no lo tienen: «Umbral no registrado».
+const NOMBRE_UMBRAL = { UMBRAL_FRENADA_BRUSCA: 'brusca', UMBRAL_FRENADA_MEDIO: 'medio', UMBRAL_FRENADA_ALTO: 'alto', LIMITE_VELOCIDAD: 'límite' }
+function textoUmbral(u) {
+  if (!u || !u.valores) return 'Umbral no registrado'
+  const v = Object.entries(u.valores).map(([k, x]) => `${NOMBRE_UMBRAL[k] || k} ${String(x).replace('.', ',')}`).join(' · ')
+  const medido = Number.isFinite(u.medido) ? ` (medido ${String(Math.round(u.medido * 10) / 10).replace('.', ',')} ${u.unidad || ''})` : ''
+  return `${v}${medido}`
+}
+
 export default function VistaHistorial() {
   const { conductores } = useNotificaciones()
   const [form, setForm] = useState(VACIO)
@@ -76,7 +86,7 @@ export default function VistaHistorial() {
       <div className="panel">
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Fecha</th><th>Conductor</th><th>Vehículo</th><th>Tipo</th><th>Riesgo</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Conductor</th><th>Vehículo</th><th>Tipo</th><th>Riesgo</th><th>Umbral aplicado</th></tr></thead>
             <tbody>
               {visibles.map((i) => {
                 const r = riesgoDe(i.nivel_riesgo)
@@ -87,6 +97,7 @@ export default function VistaHistorial() {
                     <td>{i.placa ? `${i.tipo_vehiculo || ''} · ${i.placa}` : '—'}</td>
                     <td>{etiquetaTipo(i.tipo)}</td>
                     <td><span className={`badge ${r.badge}`}>{r.etiqueta}</span></td>
+                    <td className="mono" title="Umbral con el que se clasificó cuando ocurrió; un cambio posterior no lo altera">{textoUmbral(i.umbral_aplicado)}</td>
                   </tr>
                 )
               })}

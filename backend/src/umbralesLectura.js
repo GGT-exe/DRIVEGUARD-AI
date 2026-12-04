@@ -48,6 +48,24 @@ function clasificarAceleracion(aceleracion, u) {
   return 'bajo';
 }
 
+/**
+ * Lo que se guarda en incidentes.umbral_aplicado al clasificar un evento: los umbrales vigentes en
+ * ese instante, el valor medido y la clasificación. Así un cambio posterior del umbral no altera
+ * el pasado: el evento conserva con qué regla se evaluó.
+ */
+function umbralAplicado(tipo, umbrales, medido, clasificacion) {
+  const claves = tipo === 'exceso_velocidad'
+    ? ['LIMITE_VELOCIDAD']
+    : ['UMBRAL_FRENADA_BRUSCA', 'UMBRAL_FRENADA_MEDIO', 'UMBRAL_FRENADA_ALTO'];
+  return {
+    valores: Object.fromEntries(claves.map((k) => [k, umbrales[k]])),
+    medido,
+    unidad: tipo === 'exceso_velocidad' ? 'km/h' : 'm/s²',
+    clasificacion,
+    evaluado_en: new Date().toISOString(),
+  };
+}
+
 // US-22 — rangos permitidos (los mismos de la pantalla ConfiguracionUmbrales.jsx).
 // El backend los valida para que un valor fuera de rango nunca se guarde, aunque no venga de la pantalla.
 const RANGOS_UMBRAL = {
@@ -69,5 +87,5 @@ function validarRangoUmbral(clave, valor) {
 }
 
 module.exports = {
-  POR_DEFECTO, RANGOS_UMBRAL, obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, clasificarAceleracion, validarRangoUmbral,
+  POR_DEFECTO, RANGOS_UMBRAL, obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, clasificarAceleracion, validarRangoUmbral, umbralAplicado,
 };

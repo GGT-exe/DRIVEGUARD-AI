@@ -34,6 +34,7 @@ const { crearRutasRecuperacion } = require('./rutasRecuperacion');             /
 const { crearRutasAsistente } = require('./asistenteIa');                       // Asistente IA
 const { crearRutasFotos, fotoValida } = require('./rutasFotos');                 // US-05: fotos de emergencia del celular
 const { crearRutasEdicionViajes } = require('./rutasEdicionViajes');      // edición y eliminación de viajes con auditoría
+const { crearRutasUmbrales } = require('./rutasUmbrales');                 // cambios de umbral auditados, sin alterar el pasado
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -42,7 +43,7 @@ const { transportePorDefecto } = require('./correo');                           
 const { clasificarRecorrido, estadoIa } = require('./iaRiesgo');                // US-32 / US-38
 const { crearRutasFlotas } = require('./rutasFlotas');                          // US-34
 const { crearRutasIntegracion, notificarWebhooks } = require('./integracionExterna'); // US-35
-const { obtenerUmbralesLectura, limpiarCacheUmbrales, clasificarFrenada, clasificarAceleracion, validarRangoUmbral } = require('./umbralesLectura'); // H26 #8, US-22
+const { obtenerUmbralesLectura, clasificarFrenada, clasificarAceleracion, umbralAplicado } = require('./umbralesLectura'); // H26 #8, US-22
 
 // US-34: un usuario asignado a una flota (que no sea administrador) solo ve esa flota.
 function flotaDelUsuario(usuario) {
@@ -283,45 +284,9 @@ app.get('/configuracion', verificarToken, async (req, res) => {
   }
 });
 
-// Solo el administrador puede actualizar un umbral.
-app.put('/configuracion/:clave', verificarToken, verificarRol('administrador'), async (req, res) => {
-  try {
-    const { clave } = req.params;
-    const { valor } = req.body;
-
-    if (valor === undefined || valor === null || isNaN(Number(valor))) {
-      return res.status(400).json({ error: "'valor' es obligatorio y debe ser numérico" });
-    }
-
-    const anterior = await prisma.configuraciones_umbral.findUnique({ where: { clave } });
-    if (!anterior) {
-      return res.status(404).json({ error: `No existe un umbral con la clave '${clave}'` });
-    }
-    // US-22 — fuera de rango se rechaza y se conserva el valor anterior.
-    const fueraDeRango = validarRangoUmbral(clave, Number(valor));
-    if (fueraDeRango) {
-      return res.status(400).json({ error: fueraDeRango, valor_actual: anterior.valor });
-    }
-
-    const actualizado = await prisma.configuraciones_umbral.update({
-      where: { clave },
-      data: { valor: Number(valor), actualizado_por: req.usuario.id }
-    });
-
-    limpiarCacheUmbrales(); // H26 #8: /lecturas usa el valor nuevo de inmediato
-
-    await registrarAuditoria(
-      prisma,
-      req.usuario.id,
-      'cambio_configuracion',
-      `${clave}: ${anterior.valor} -> ${actualizado.valor}`
-    );
-
-    res.json(actualizado);
-  } catch (error) {
-    responderError(res, error);
-  }
-});
+// Cambio de umbrales con motivo, auditoría en la misma transacción e intentos denegados
+// registrados; el historial no se recalcula (ver rutasUmbrales.js).
+app.use(crearRutasUmbrales({ prisma, verificarToken }));
 
 // ======================================================
 // Endpoints existentes
@@ -483,6 +448,7 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
       const incidenteExceso = await prisma.incidentes.create({
         data: {
           recorrido_id, tipo: 'exceso_velocidad', nivel_riesgo: nivelRiesgo, fecha: new Date(),
+          umbral_aplicado: umbralAplicado('exceso_velocidad', umbrales, velocidad, nivelRiesgo),
           ...(foto ? { imagen_url: foto } : {}),
         },
       });
@@ -519,6 +485,7 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
             tipo: tipo,
             nivel_riesgo: nivelRiesgo,
             fecha: fecha,
+            umbral_aplicado: umbralAplicado(tipo, umbrales, aceleracion, nivelRiesgo),
             ...(foto ? { imagen_url: foto } : {}),
           },
         });
@@ -547,6 +514,7 @@ app.post('/lecturas', limiteSimulador, verificarTokenOClave, async (req, res) =>
       const incidenteArranque = await prisma.incidentes.create({
         data: {
           recorrido_id, tipo: 'aceleracion_repentina', nivel_riesgo: nivelArranque, fecha: new Date(),
+          umbral_aplicado: umbralAplicado('aceleracion_repentina', umbrales, aceleracion, nivelArranque),
           ...(foto ? { imagen_url: foto } : {}),
         },
       });
@@ -742,7 +710,7 @@ app.get('/incidentes/historial', verificarToken, async (req, res) => {
     condiciones.push('r.eliminado_en IS NULL'); // los viajes eliminados no aparecen en el historial
     let query = `
       SELECT i.id, c.nombre AS conductor, v.tipo AS tipo_vehiculo, v.placa,
-             i.tipo, i.nivel_riesgo, i.fecha
+             i.tipo, i.nivel_riesgo, i.fecha, i.umbral_aplicado
       FROM incidentes i
       JOIN recorridos r ON i.recorrido_id = r.id
       JOIN conductores c ON r.conductor_id = c.id

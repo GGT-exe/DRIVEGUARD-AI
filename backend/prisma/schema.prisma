@@ -45,6 +45,9 @@ model incidentes {
   nivel_riesgo     String?            @db.VarChar(20)
   imagen_url       String?
   fecha            DateTime?          @default(now()) @db.Timestamp(6)
+  // Umbral con el que se clasificó el evento al ocurrir (no cambia si después se edita el umbral).
+  // NULL = evento anterior a este registro: «umbral no registrado».
+  umbral_aplicado  Json?
   alertas_enviadas alertas_enviadas[]
   recorridos       recorridos?        @relation(fields: [recorrido_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -212,6 +215,8 @@ model notificaciones {
   fecha         DateTime? @default(now()) @db.Timestamp(6)
   fecha_lectura DateTime? @db.Timestamp(6)
   leida_por     String?   @db.Uuid
+  // Umbrales vigentes cuando se generó la notificación (NULL = «umbral no registrado»).
+  umbral_aplicado Json?
 
   @@index([leida, fecha], map: "idx_notificaciones_leida_fecha")
   @@index([recorrido_id, tipo, fecha], map: "idx_notificaciones_recorrido_tipo")

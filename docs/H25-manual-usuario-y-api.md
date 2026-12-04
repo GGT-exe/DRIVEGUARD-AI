@@ -95,7 +95,8 @@ Base: `https://driveguard-backend-4uk5.onrender.com`. Autenticación: cabecera `
 | `POST /recuperar/solicitar` `{correo}` | público | Envía por correo un código de 6 dígitos (vence en 15 min). Misma respuesta exista o no la cuenta |
 | `POST /recuperar/restablecer` `{correo, codigo, nueva_contrasena}` | público | Cambia la contraseña con el código (un solo uso, 5 intentos) |
 | `GET /configuracion` | sesión | Lista `[{clave, valor}]` |
-| `PUT /configuracion/:clave` `{valor}` | administrador | Cambia un umbral (auditado) |
+| `PUT /configuracion/:clave` `{valor, motivo}` | administrador | Cambia un umbral: motivo obligatorio (10+ caracteres), validado con zod y por rango; el cambio y su auditoría van en la misma transacción. Solo aplica a lecturas nuevas: lo ya guardado conserva su `umbral_aplicado`. Los intentos sin permiso o inválidos quedan como `umbral_intento_denegado` |
+| `GET /configuracion/historial?clave=&usuario_id=&incluir_denegados=1` | administrador | Historial de cambios de umbrales (fecha en hora de Colombia, cuenta, anterior → nuevo, motivo) |
 | `GET /conductores`, `GET /vehiculos/tipos` | sesión | Catálogos |
 | `GET /recorridos?pagina&limite` | sesión | Recorridos paginados |
 | `POST /lecturas` | dispositivo | Registra lectura; puede crear incidente y notificaciones |

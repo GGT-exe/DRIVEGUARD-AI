@@ -110,10 +110,10 @@ test('GET /auditoria: el admin ve el historial con nombres; el supervisor recibe
 
 test('REGRESIÓN: un usuario con rol "admin" puede guardar umbrales (antes daba 403)', async () => {
   const admin = (await login('ana@test.co', 'Clave123!')).json.token;
-  const r = await pedir(url, '/configuracion/UMBRAL_FRENADA_BRUSCA', { metodo: 'PUT', token: admin, cuerpo: { valor: -3.5 } });
+  const r = await pedir(url, '/configuracion/UMBRAL_FRENADA_BRUSCA', { metodo: 'PUT', token: admin, cuerpo: { valor: -3.5, motivo: 'Ajuste tras la prueba con el celular' } });
   assert.equal(r.status, 200);
   assert.equal(r.json.valor, -3.5);
-  const aud = fake.tablas.auditoria.find((a) => a.accion === 'cambio_configuracion');
+  const aud = fake.tablas.auditoria.find((a) => a.accion === 'umbral_modificado');
   assert.match(aud.detalle, /UMBRAL_FRENADA_BRUSCA: -3 -> -3.5/);
 
   const sup = (await login('sara@test.co', 'Clave123!')).json.token;

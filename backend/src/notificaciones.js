@@ -41,6 +41,7 @@ function detectarEventosCriticos(estado, umbrales, contexto = {}) {
       tipo: 'nivel_seguridad_bajo',
       severidad: estado.nivel_seguridad < umbrales.NIVEL_SEGURIDAD_BAJO / 2 ? 'grave' : 'moderada',
       mensaje: `Nivel de seguridad bajo: ${estado.nivel_seguridad}/100 (umbral ${umbrales.NIVEL_SEGURIDAD_BAJO}) — ${donde}`,
+      umbral_aplicado: { valores: { NIVEL_SEGURIDAD_BAJO: umbrales.NIVEL_SEGURIDAD_BAJO }, medido: estado.nivel_seguridad, evaluado_en: new Date().toISOString() },
     });
   }
 
@@ -49,6 +50,7 @@ function detectarEventosCriticos(estado, umbrales, contexto = {}) {
       tipo: 'incidentes_repetidos',
       severidad: estado.total_incidentes >= umbrales.INCIDENTES_REPETIDOS * 2 ? 'grave' : 'moderada',
       mensaje: `Incidentes repetidos: ${estado.total_incidentes} incidentes (umbral ${umbrales.INCIDENTES_REPETIDOS}) — ${donde}`,
+      umbral_aplicado: { valores: { INCIDENTES_REPETIDOS: umbrales.INCIDENTES_REPETIDOS }, medido: estado.total_incidentes, evaluado_en: new Date().toISOString() },
     });
   }
 
@@ -103,6 +105,7 @@ async function evaluarRecorrido(prisma, { recorrido_id, conductor_id } = {}, dep
         mensaje: evento.mensaje,
         conductor_id: contexto.conductor_id,
         recorrido_id,
+        umbral_aplicado: { ...evento.umbral_aplicado, valores: { ...evento.umbral_aplicado?.valores, MINUTOS_ENTRE_NOTIFICACIONES: umbrales.MINUTOS_ENTRE_NOTIFICACIONES } },
       },
     });
     creadas.push(notificacion);
