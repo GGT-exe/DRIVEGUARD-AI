@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from
 import 'leaflet/dist/leaflet.css'
 import { leerJson, formatearHora, etiquetaTipo, riesgoDe, colorEvento, radioEvento } from '../datos'
 import LeyendaEventos from '../LeyendaEventos'
+import MiVehiculo from '../MiVehiculo'
 import { useNotificaciones } from '../contextoNotificaciones'
 import { crearDetector, leerMovimiento, pedirPermisoMovimiento } from '../detectorMovimiento'
 import { agregaPunto, crearFiltroGps, distanciaMetros } from '../filtroGps'
@@ -111,6 +112,7 @@ function aMarcas(incidentes) {
 export default function VistaViaje() {
   const { items } = useNotificaciones()
   const [recorrido, setRecorrido] = useState(null)
+  const [vehiculoId, setVehiculoId] = useState(null) // US-48: vehículo con el que se hace el viaje
   const [activo, setActivo] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -534,7 +536,7 @@ export default function VistaViaje() {
     const permiso = pedirPermisoMovimiento()
     prepararCamara(true) // solo pide el permiso: la cámara se apaga enseguida
     try {
-      const r = await leerJson('/viajes/iniciar', { method: 'POST' })
+      const r = await leerJson('/viajes/iniciar', { method: 'POST', body: JSON.stringify(vehiculoId ? { vehiculo_id: vehiculoId } : {}) })
       setRecorrido(r.recorrido)
       if (r.retomado) {
         await cargarViaje(r.recorrido)
@@ -653,6 +655,8 @@ export default function VistaViaje() {
       {/* La cámara se enciende aquí solo un instante para cada foto: no se muestra en pantalla. */}
       <video ref={videoCamara} playsInline muted aria-hidden="true" style={{ position: 'fixed', width: 2, height: 2, opacity: 0, pointerEvents: 'none', left: 0, bottom: 0 }} />
       <canvas ref={lienzoCamara} style={{ display: 'none' }} />
+
+      <MiVehiculo vehiculoId={vehiculoId} onCambiar={setVehiculoId} bloqueado={activo || Boolean(recorrido)} />
 
       <div className="viaje-acciones">
         {!activo ? (

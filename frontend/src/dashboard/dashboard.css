@@ -430,3 +430,12 @@ tr.clickrow { cursor: pointer; }
 .informe-resultado { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 13px; }
 
 .flota-accion { padding: 0 16px 14px; }
+
+/* «Mi vehículo» en Mi viaje (US-48) */
+.viaje-vehiculo { display: grid; gap: 8px; padding: 10px 14px; margin: 0 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; }
+.viaje-vehiculo-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.viaje-vehiculo-fila .select { max-width: 100%; }
+.viaje-vehiculo-acciones { display: inline-flex; gap: 12px; margin-left: auto; }
+.viaje-vehiculo-acciones .login-link { padding: 0; }
+.viaje-vehiculo-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.viaje-vehiculo-botones { display: flex; gap: 8px; align-items: end; }

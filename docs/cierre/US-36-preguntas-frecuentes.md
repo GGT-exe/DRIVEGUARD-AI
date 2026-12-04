@@ -31,6 +31,9 @@ El administrador puede bajar la sensibilidad en *Umbrales* (por ejemplo, frenada
 **¿La cámara del celular graba video?**
 No, y tampoco queda encendida (eso calentaba el celular). Durante «Mi viaje» las cámaras solo se encienden un instante cuando ocurre un evento —frenada brusca, aceleración repentina o exceso de velocidad—: la delantera toma una foto del conductor y la trasera una de la vía, una tras otra (el navegador del celular no deja usar las dos al mismo tiempo), y se apagan. Las dos fotos llegan unidas en **una sola imagen**. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
 
+**¿Cómo registro mi vehículo?**
+En **Mi viaje**, antes de iniciar, pulsa **Agregar mi vehículo** y escribe el tipo y la placa (la marca y el modelo son opcionales). Queda en tu flota y cada viaje se guarda con ese vehículo, así el supervisor puede filtrar el historial por tipo de vehículo. Con **Corregir** arreglas un dato; si manejas varios vehículos, agrega cada uno y elige con cuál sales antes de iniciar.
+
 **¿Puedo borrar un viaje de «Mis viajes»?**
 Puedes **ocultarlo** con «Ocultar este viaje» (por ejemplo, un viaje de prueba): sale de tu lista, pero no se borra. Tu supervisor, el ranking y los reportes lo siguen viendo, porque los eventos de riesgo no se pueden eliminar. En la pestaña «Ocultos» lo puedes mostrar de nuevo. El viaje en curso no se puede ocultar hasta finalizarlo.
 

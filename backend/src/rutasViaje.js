@@ -1,6 +1,7 @@
 // rutasViaje.js
 // Modo conductor desde el celular: el teléfono del conductor hace de sensor.
-//   POST /viajes/iniciar           crea (o retoma) el recorrido en curso del conductor
+//   POST /viajes/iniciar           crea (o retoma) el recorrido en curso del conductor, con su vehículo
+//                                  ({vehiculo_id?}; si no lo manda, el último que registró, US-48)
 //   GET  /viajes/actual            recorrido en curso del conductor (o null)
 //   POST /viajes/:id/finalizar     cierra el recorrido (fecha_fin)
 //   GET  /viajes                   «Mis viajes»: recorridos del conductor con su resumen
@@ -55,6 +56,18 @@ async function conductorDelToken(prisma, usuario) {
   return conductor;
 }
 
+// Vehículo para un viaje nuevo: el pedido si es del conductor; si no, el último que registró.
+async function vehiculoParaViaje(prisma, conductorId, pedido) {
+  if (esUuid(pedido)) {
+    const v = await prisma.vehiculos.findFirst({ where: { id: pedido, conductor_id: conductorId }, select: { id: true } });
+    if (v) return v.id;
+  }
+  const ultimo = await prisma.vehiculos.findFirst({
+    where: { conductor_id: conductorId }, orderBy: { fecha_registro: 'desc' }, select: { id: true },
+  });
+  return ultimo?.id || null;
+}
+
 function crearRutasViaje({ prisma, verificarToken }) {
   const router = express.Router();
 
@@ -82,7 +95,7 @@ function crearRutasViaje({ prisma, verificarToken }) {
       const abierto = await recorridoAbierto(req.conductor.id);
       if (abierto) return res.json({ recorrido: abierto, conductor_id: req.conductor.id, retomado: true });
 
-      const vehiculo_id = esUuid(req.body?.vehiculo_id) ? req.body.vehiculo_id : null;
+      const vehiculo_id = await vehiculoParaViaje(prisma, req.conductor.id, req.body?.vehiculo_id);
       const recorrido = await prisma.recorridos.create({
         data: { conductor_id: req.conductor.id, vehiculo_id, fecha_inicio: new Date(), fecha_fin: null },
       });
@@ -177,4 +190,4 @@ function crearRutasViaje({ prisma, verificarToken }) {
   return router;
 }
 
-module.exports = { crearRutasViaje, coordenadasValidas, cruzaLimiteVelocidad, conductorDelToken };
+module.exports = { crearRutasViaje, coordenadasValidas, cruzaLimiteVelocidad, conductorDelToken, vehiculoParaViaje };
