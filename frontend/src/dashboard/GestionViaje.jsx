@@ -17,11 +17,12 @@ const ETIQUETA_CAMPO = {
   eliminado_en: 'Eliminado el', motivo_eliminacion: 'Motivo de eliminación', oculto: 'Oculto por el conductor',
 }
 
+// Editar: gerente y administrador. Eliminar, restaurar, borrar e historial de cambios: solo administrador
+// (el backend aplica las mismas reglas aunque se llame a la API directamente).
 function puede(accion) {
   const rol = rolDe(obtenerUsuario())
-  if (accion === 'gestionar') return rol === ROLES.GERENTE || rol === ROLES.ADMINISTRADOR
-  if (accion === 'restaurar') return rol === ROLES.ADMINISTRADOR
-  return rol !== ROLES.CONDUCTOR
+  if (accion === 'editar') return rol === ROLES.GERENTE || rol === ROLES.ADMINISTRADOR
+  return rol === ROLES.ADMINISTRADOR
 }
 
 // ISO → valor de <input type="datetime-local"> en hora local, y al revés.
@@ -157,7 +158,7 @@ function ModalEliminar({ viaje, onCerrar, onListo }) {
     setEstado({ guardando: true, error: '' })
     try {
       await leerJson(`/recorridos/${viaje.id}`, { method: 'DELETE', body: JSON.stringify({ motivo: motivo.trim() }) })
-      onListo(`Viaje ${viaje.codigo} eliminado. Un administrador lo puede restaurar desde Auditoría.`, true)
+      onListo(`Viaje ${viaje.codigo} eliminado. Lo puedes restaurar desde Auditoría → Viajes eliminados.`, true)
     } catch (err) {
       setEstado({ guardando: false, error: err.message })
     }
@@ -275,14 +276,16 @@ export function PanelViaje({ recorridoId, onEliminado }) {
       <div className="panel-head">
         <h2>Viaje <span className="mono">{v.codigo}</span>{v.en_curso ? ' · en curso' : ''}</h2>
         <span className="chips">
-          {puede('gestionar') && <button type="button" className="btn secondary small" onClick={() => setModal('editar')}>Editar</button>}
-          {puede('gestionar') && (
+          {puede('editar') && <button type="button" className="btn secondary small" onClick={() => setModal('editar')}>Editar</button>}
+          {puede('eliminar') && (
             <button type="button" className="btn danger small" disabled={v.en_curso} title={v.en_curso ? 'El conductor debe finalizarlo primero' : ''}
               onClick={() => setModal('eliminar')}>Eliminar</button>
           )}
-          <button type="button" className="btn secondary small" onClick={() => setVerHistorial((x) => !x)}>
-            {verHistorial ? 'Ocultar historial' : 'Historial de cambios'}
-          </button>
+          {puede('historial') && (
+            <button type="button" className="btn secondary small" onClick={() => setVerHistorial((x) => !x)}>
+              {verHistorial ? 'Ocultar historial' : 'Historial de cambios'}
+            </button>
+          )}
         </span>
       </div>
       <div className="pad">

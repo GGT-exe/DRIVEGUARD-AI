@@ -4,14 +4,14 @@
 // (lecturas, incidentes, imágenes, puntos GPS y nivel de seguridad antes / después).
 //
 //   GET    /recorridos/:id/detalle              datos del viaje para editarlo (admin, gerente, supervisor)
-//   GET    /recorridos/:id/impacto              qué se oculta o se borra si se elimina (admin, gerente)
+//   GET    /recorridos/:id/impacto              qué se oculta o se borra si se elimina (admin)
 //   PATCH  /recorridos/:id                      editar conductor, vehículo, fechas y notas + motivo (admin, gerente)
-//   DELETE /recorridos/:id                      borrado lógico + motivo (admin, gerente)
+//   DELETE /recorridos/:id                      borrado lógico + motivo (solo admin)
 //   POST   /recorridos/:id/restaurar            deshace el borrado lógico + motivo (admin)
 //   DELETE /recorridos/:id/definitivo           borra de verdad un viaje ya eliminado + motivo + código (admin)
 //   GET    /recorridos/eliminados               viajes eliminados (admin)
 //   GET    /recorridos/opciones-edicion         conductores y vehículos que se pueden asignar (admin, gerente)
-//   GET    /recorridos/:id/historial-auditoria  línea de tiempo de cambios (admin, gerente, supervisor)
+//   GET    /recorridos/:id/historial-auditoria  línea de tiempo de cambios (solo admin)
 //   GET    /recorridos/:id/historial-auditoria/exportar?formato=xlsx|pdf
 //
 // Las estadísticas (nivel de seguridad, excesos, frenadas, incidentes) no se editan a mano: se
@@ -179,7 +179,7 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
     }
   });
 
-  router.get('/recorridos/:id/impacto', verificarToken, gestores, async (req, res) => {
+  router.get('/recorridos/:id/impacto', verificarToken, soloAdmin, async (req, res) => {
     try {
       const viaje = await viajeVisible(req, res);
       if (!viaje) return;
@@ -247,7 +247,8 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
   });
 
   // ---- Eliminar (borrado lógico) ----
-  router.delete('/recorridos/:id', verificarToken, gestores, async (req, res) => {
+  // Eliminar es solo del administrador: el gerente, el supervisor y el conductor reciben 403.
+  router.delete('/recorridos/:id', verificarToken, soloAdmin, async (req, res) => {
     try {
       const viaje = await viajeVisible(req, res);
       if (!viaje) return;
@@ -390,7 +391,8 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
     return viajeVisible(req, res);
   }
 
-  router.get('/recorridos/:id/historial-auditoria', verificarToken, lectores, async (req, res) => {
+  // El historial de cambios de un viaje es solo del administrador.
+  router.get('/recorridos/:id/historial-auditoria', verificarToken, soloAdmin, async (req, res) => {
     try {
       const viaje = await viajeParaHistorial(req, res);
       if (!viaje) return;
@@ -400,7 +402,7 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
     }
   });
 
-  router.get('/recorridos/:id/historial-auditoria/exportar', verificarToken, lectores, async (req, res) => {
+  router.get('/recorridos/:id/historial-auditoria/exportar', verificarToken, soloAdmin, async (req, res) => {
     try {
       const formato = String(req.query.formato || '').toLowerCase();
       if (!['xlsx', 'pdf'].includes(formato)) return res.status(400).json({ error: 'formato debe ser xlsx o pdf' });

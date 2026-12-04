@@ -71,14 +71,22 @@ test.after(() => { server.close(); });
 
 const ultimaAuditoria = (accion) => [...fake.tablas.auditoria].reverse().find((a) => a.accion === accion);
 
-test('permisos: sin sesión 401; conductor y supervisor no editan ni eliminan; supervisor sí ve el historial', async () => {
+test('permisos: solo el administrador elimina y ve el historial; el gerente edita; los demás reciben 401/403', async () => {
   assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'PATCH', cuerpo: { motivo: MOTIVO, notas: 'x' } })).status, 401);
   assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'PATCH', token: CONDUCTOR, cuerpo: { motivo: MOTIVO, notas: 'x' } })).status, 403);
   assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'PATCH', token: SUPERVISOR, cuerpo: { motivo: MOTIVO, notas: 'x' } })).status, 403);
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: SUPERVISOR, cuerpo: { motivo: MOTIVO } })).status, 403);
+  // Eliminar: sin token 401; conductor, supervisor y gerente 403 (el administrador, 200, en la prueba de eliminar).
+  const eliminar = (token) => pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token, cuerpo: { motivo: MOTIVO } });
+  assert.equal((await eliminar()).status, 401);
+  for (const tok of [CONDUCTOR, SUPERVISOR, GERENTE]) assert.equal((await eliminar(tok)).status, 403);
+  assert.equal((await pedir(url, `/recorridos/${VIAJE}/impacto`, { token: GERENTE })).status, 403);
   assert.equal((await pedir(url, `/recorridos/${VIAJE}/restaurar`, { metodo: 'POST', token: GERENTE, cuerpo: { motivo: MOTIVO } })).status, 403);
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: SUPERVISOR })).status, 200);
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: CONDUCTOR })).status, 403);
+  // Historial de cambios: solo administrador.
+  for (const tok of [CONDUCTOR, SUPERVISOR, GERENTE]) {
+    assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: tok })).status, 403);
+    assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria/exportar?formato=pdf`, { token: tok })).status, 403);
+  }
+  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: ADMIN })).status, 200);
 });
 
 test('validaciones: id, existencia, motivo, campos no editables, fechas y «sin cambios»', async () => {
@@ -102,7 +110,7 @@ test('validaciones: id, existencia, motivo, campos no editables, fechas y «sin 
 
 test('alcance por flota: el gerente de F1 no ve ni cambia un viaje de F2; el administrador sí lo ve', async () => {
   assert.equal((await pedir(url, `/recorridos/${AJENO}`, { metodo: 'PATCH', token: GERENTE, cuerpo: { motivo: MOTIVO, notas: 'x' } })).status, 403);
-  assert.equal((await pedir(url, `/recorridos/${AJENO}/historial-auditoria`, { token: SUPERVISOR })).status, 403);
+  assert.equal((await pedir(url, `/recorridos/${AJENO}/detalle`, { token: SUPERVISOR })).status, 403);
   assert.equal((await pedir(url, `/recorridos/${AJENO}/detalle`, { token: ADMIN })).status, 200);
   assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'PATCH', token: GERENTE, cuerpo: { motivo: MOTIVO, conductor_id: C2 } })).status, 400,
     'tampoco puede pasar el viaje a un conductor de otra flota');
@@ -130,15 +138,15 @@ test('editar: guarda solo lo que cambió, con antes/después, motivo, rol, IP e 
   assert.equal(a.impacto.nivel_seguridad_despues, 90);
 });
 
-test('eliminar: borrado lógico con motivo; el viaje sale de los listados y de las fotos, pero no se borra nada', async () => {
-  assert.equal((await pedir(url, `/recorridos/${EN_CURSO}`, { metodo: 'DELETE', token: GERENTE, cuerpo: { motivo: MOTIVO } })).status, 409);
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: GERENTE, cuerpo: {} })).status, 400);
+test('eliminar (administrador): borrado lógico con motivo; el viaje sale de los listados y de las fotos, pero no se borra nada', async () => {
+  assert.equal((await pedir(url, `/recorridos/${EN_CURSO}`, { metodo: 'DELETE', token: ADMIN, cuerpo: { motivo: MOTIVO } })).status, 409);
+  assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: ADMIN, cuerpo: {} })).status, 400);
 
-  const impacto = await pedir(url, `/recorridos/${VIAJE}/impacto`, { token: GERENTE });
+  const impacto = await pedir(url, `/recorridos/${VIAJE}/impacto`, { token: ADMIN });
   assert.equal(impacto.json.codigo, codigoViaje(VIAJE));
   assert.equal(impacto.json.lecturas, 5);
 
-  const r = await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: GERENTE, cuerpo: { motivo: MOTIVO } });
+  const r = await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: ADMIN, cuerpo: { motivo: MOTIVO } });
   assert.equal(r.status, 200);
   assert.equal(r.json.eliminado, true);
   const v = fake.tablas.recorridos.find((x) => x.id === VIAJE);
@@ -157,7 +165,7 @@ test('eliminar: borrado lógico con motivo; el viaje sale de los listados y de l
   assert.equal(a.impacto.nivel_seguridad_antes, 90);
   assert.equal(a.impacto.nivel_seguridad_despues, null);
 
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: GERENTE, cuerpo: { motivo: MOTIVO } })).status, 404, 'ya eliminado');
+  assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'DELETE', token: ADMIN, cuerpo: { motivo: MOTIVO } })).status, 404, 'ya eliminado');
   assert.equal((await pedir(url, `/recorridos/${VIAJE}`, { metodo: 'PATCH', token: GERENTE, cuerpo: { motivo: MOTIVO, notas: 'y' } })).status, 409);
   const eliminados = await pedir(url, '/recorridos/eliminados', { token: ADMIN });
   assert.ok(eliminados.json.some((x) => x.id === VIAJE && x.codigo === codigoViaje(VIAJE)));
@@ -177,7 +185,7 @@ test('restaurar: solo el administrador, con motivo; el viaje vuelve a los listad
 });
 
 test('historial del viaje: línea de tiempo con responsable, motivo y antes/después; exportación a Excel y PDF', async () => {
-  const h = await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: SUPERVISOR });
+  const h = await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: ADMIN });
   assert.equal(h.status, 200);
   assert.equal(h.json.codigo, codigoViaje(VIAJE));
   assert.deepEqual(h.json.eventos.map((e) => e.accion), ['viaje_editado', 'viaje_eliminado', 'viaje_restaurado']);
@@ -185,13 +193,13 @@ test('historial del viaje: línea de tiempo con responsable, motivo y antes/desp
   assert.equal(h.json.eventos[0].etiqueta, 'Viaje editado');
 
   for (const [formato, tipo] of [['xlsx', 'spreadsheetml'], ['pdf', 'application/pdf']]) {
-    const r = await fetch(`${url}/recorridos/${VIAJE}/historial-auditoria/exportar?formato=${formato}`, { headers: { Authorization: `Bearer ${SUPERVISOR}` } });
+    const r = await fetch(`${url}/recorridos/${VIAJE}/historial-auditoria/exportar?formato=${formato}`, { headers: { Authorization: `Bearer ${ADMIN}` } });
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type'), new RegExp(tipo));
     assert.match(r.headers.get('content-disposition'), new RegExp(`historial-${codigoViaje(VIAJE)}\\.${formato}`));
     assert.ok((await r.arrayBuffer()).byteLength > 500);
   }
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria/exportar?formato=doc`, { token: SUPERVISOR })).status, 400);
+  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria/exportar?formato=doc`, { token: ADMIN })).status, 400);
 });
 
 test('borrado definitivo: solo de un viaje ya eliminado, con el código; borra en orden y deja la referencia de las imágenes', async () => {
@@ -221,5 +229,5 @@ test('borrado definitivo: solo de un viaje ya eliminado, con el código; borra e
   assert.equal(h.status, 200);
   assert.equal(h.json.borrado, true);
   assert.equal(h.json.eventos.at(-1).accion, 'viaje_eliminado_definitivo');
-  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: SUPERVISOR })).status, 404);
+  assert.equal((await pedir(url, `/recorridos/${VIAJE}/historial-auditoria`, { token: GERENTE })).status, 403);
 });

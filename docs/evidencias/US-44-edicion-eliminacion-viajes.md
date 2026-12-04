@@ -1,6 +1,6 @@
 # US-44 — Edición y eliminación de viajes con auditoría (tarea 1)
 
-Ampliación del Sprint 10, pedida el 03/12/2026. Permite corregir o retirar un viaje (tabla `recorridos`) dejando
+Ampliación del Sprint 10, pedida el 03/12/2026. **Ajuste del 04/12/2026:** eliminar un viaje, ver su impacto y su historial de cambios es solo del administrador; el gerente puede editar. Permite corregir o retirar un viaje (tabla `recorridos`) dejando
 registro completo de **quién**, **con qué rol**, **desde qué IP**, **cuándo**, **por qué**, **qué cambió** (antes y
 después) y el **impacto** (lecturas, incidentes, imágenes, puntos GPS y nivel de seguridad antes y después).
 
@@ -13,21 +13,21 @@ después) y el **impacto** (lecturas, incidentes, imágenes, puntos GPS y nivel 
 | Viajes eliminados ocultos | No aparecen en `GET /recorridos` (mapa), historial de incidentes, comparativo, ranking, reportes (manuales y automáticos), nivel de seguridad del conductor, Asistente IA, fotos de emergencia, API externa ni «Mis viajes» del conductor. Sus datos se conservan |
 | Estadísticas | El nivel de seguridad, los excesos, las frenadas y los incidentes no se editan: se calculan con `calcularEstadoRecorrido`. Un campo como `nivel_seguridad` en la edición se rechaza (400) |
 | Viajes del celular | `iniciar_viaje`, `finalizar_viaje`, `ocultar_viaje` y `mostrar_viaje` ahora también guardan la traza, y salen en el historial del viaje |
-| Frontend | **Mapa:** al elegir un recorrido aparece su panel con «Editar», «Eliminar» (gerente y administrador) e «Historial de cambios» (también supervisor). **Auditoría:** «Viajes eliminados» con «Restaurar», «Borrar» (definitivo) e historial (administrador) |
+| Frontend | **Mapa:** al elegir un recorrido aparece su panel con «Editar» (gerente y administrador) y «Eliminar» e «Historial de cambios» (solo administrador); el supervisor ve los datos del viaje. **Auditoría:** «Viajes eliminados» con «Restaurar», «Borrar» (definitivo) e historial (administrador) |
 
 ## Endpoints y permisos
 | Endpoint | Roles | Qué hace |
 |---|---|---|
 | `GET /recorridos/:id/detalle` | administrador, gerente, supervisor | Datos del viaje con sus estadísticas calculadas |
 | `GET /recorridos/opciones-edicion` | administrador, gerente | Conductores y vehículos que se pueden asignar |
-| `GET /recorridos/:id/impacto` | administrador, gerente | Lecturas, incidentes, imágenes y puntos GPS que se ocultarían |
+| `GET /recorridos/:id/impacto` | administrador | Lecturas, incidentes, imágenes y puntos GPS que se ocultarían |
 | `PATCH /recorridos/:id` `{motivo, conductor_id?, vehiculo_id?, fecha_inicio?, fecha_fin?, notas?}` | administrador, gerente | Edita con validación zod; guarda solo los campos que cambiaron |
-| `DELETE /recorridos/:id` `{motivo}` | administrador, gerente | Borrado lógico. 409 si el viaje está en curso; 404 si ya está eliminado |
+| `DELETE /recorridos/:id` `{motivo}` | administrador (gerente, supervisor y conductor: 403; sin sesión: 401) | Borrado lógico. 409 si el viaje está en curso; 404 si ya está eliminado |
 | `POST /recorridos/:id/restaurar` `{motivo}` | administrador | Deshace el borrado lógico |
 | `DELETE /recorridos/:id/definitivo` `{motivo, confirmacion: "VJ-XXXXXXXX"}` | administrador | Solo para un viaje ya eliminado. Borra en una transacción alertas enviadas → incidentes (con sus imágenes) → lecturas (ruta GPS) → viaje. En la auditoría queda la referencia de cada imagen borrada, nunca la imagen |
 | `GET /recorridos/eliminados` | administrador | Lista de viajes eliminados |
-| `GET /recorridos/:id/historial-auditoria` | administrador, gerente, supervisor | Línea de tiempo de cambios del viaje. El administrador la ve aun después del borrado definitivo |
-| `GET /recorridos/:id/historial-auditoria/exportar?formato=xlsx\|pdf` | administrador, gerente, supervisor | Exporta: código del viaje, fecha, cambio, motivo, responsable, antes, después e impacto |
+| `GET /recorridos/:id/historial-auditoria` | administrador | Línea de tiempo de cambios del viaje. El administrador la ve aun después del borrado definitivo |
+| `GET /recorridos/:id/historial-auditoria/exportar?formato=xlsx\|pdf` | administrador | Exporta: código del viaje, fecha, cambio, motivo, responsable, antes, después e impacto |
 
 Reglas comunes: motivo obligatorio de 10 a 500 caracteres; id UUID (400); viaje inexistente (404); un usuario con
 flota asignada solo ve y cambia los viajes de su flota (403). El administrador ve todas las flotas, igual que en el
@@ -39,7 +39,7 @@ El **código del viaje** es `VJ-` más los 8 primeros caracteres de su id; se pi
 cd backend
 npm test
 ```
-Con el backend en marcha y el token de un gerente en `$t` (PowerShell):
+Con el backend en marcha y el token de un administrador en `$t` (PowerShell; con un gerente, el `PATCH` funciona y el `DELETE` y el historial responden 403):
 ```powershell
 $h = @{ Authorization = "Bearer $t"; "Content-Type" = "application/json" }
 Invoke-RestMethod -Method Patch -Uri "http://localhost:4000/recorridos/<id>" -Headers $h -Body '{"notas":"Viaje de prueba","motivo":"Corrección pedida por la gerencia"}'
