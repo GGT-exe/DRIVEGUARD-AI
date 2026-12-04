@@ -1,15 +1,13 @@
 // US-05 con el celular — cámara de «Mi viaje».
-// El permiso se pide UNA sola vez, al iniciar el viaje: ahí se abre la cámara delantera (conductor)
-// y queda encendida en baja resolución (640 × 480, hasta 10 cuadros por segundo) para no calentar el
-// celular. En cada evento (frenada brusca, aceleración repentina o exceso de velocidad) la foto del
-// conductor se copia de ese video, sin volver a pedir la cámara. Antes se abría y cerraba la cámara en
-// cada evento, y algunos navegadores (Safari del iPhone, o Chrome con «solo esta vez») volvían a
-// preguntar el permiso cada vez.
-// La foto de la vía (cámara trasera) se agrega solo si el navegador ya tiene el permiso guardado
-// (permissions.query = 'granted'): así nunca aparece una ventana de permiso en medio del viaje.
-// Los celulares no dejan usar las dos cámaras a la vez desde el navegador; si al abrir la trasera se
-// apaga la delantera, se vuelve a abrir (con el permiso guardado no pregunta). Las dos fotos se unen
-// en una sola imagen: conductor | vía. La foto viaja con la lectura al backend.
+// La cámara NO queda encendida durante el viaje (calentaba el celular y gastaba batería):
+// al iniciar el viaje solo se pide el permiso; en cada evento (frenada brusca, aceleración
+// repentina o exceso de velocidad) se toma una foto con la cámara delantera (el conductor) y otra con la
+// trasera (la vía). Los celulares no dejan usar las dos cámaras al mismo tiempo desde el navegador, así
+// que se toman una tras otra (≈ 2-3 s en total) y se unen en una sola imagen: conductor | vía.
+// Si una de las dos falla, se envía la otra sola. La foto viaja con la lectura al backend.
+// Permiso una sola vez (04/12/2026): la delantera se pide al iniciar el viaje y, con ese mismo permiso,
+// se vuelve a encender en cada evento sin preguntar. La trasera solo se usa si el permiso quedó guardado
+// para el sitio; si no, algunos celulares preguntaban de nuevo en cada evento, y se omite.
 
 const ANCHO_MAXIMO = 960        // px por foto sola: suficiente para ver la escena y liviano para enviar (~100-200 KB)
 const ALTO_MAXIMO = 720         // px: el celular vertical entrega fotos altas; se reducen para no pesar de más
@@ -27,7 +25,7 @@ const CAMARAS = [
 ]
 
 /** Pide una cámara (delantera por defecto). Devuelve el stream o lanza un error con `motivo` legible. */
-export async function abrirCamara(facingMode = CAMARAS[0].facingMode, tamano = { width: { ideal: 1280 }, height: { ideal: 720 } }) {
+export async function abrirCamara(facingMode = CAMARAS[0].facingMode) {
   if (!navigator.mediaDevices?.getUserMedia) {
     const e = new Error('Este navegador no permite usar la cámara')
     e.motivo = 'sin_soporte'
@@ -35,7 +33,7 @@ export async function abrirCamara(facingMode = CAMARAS[0].facingMode, tamano = {
   }
   try {
     return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode, ...tamano },
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     })
   } catch (err) {
@@ -51,39 +49,9 @@ export function cerrarCamara(stream) {
   stream?.getTracks?.().forEach((t) => t.stop())
 }
 
-// Cámara del conductor que queda abierta durante el viaje (una sola petición de permiso).
-const LIGERA = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 10, max: 15 } }
-let camaraViaje = { stream: null, video: null }
-
-const viva = () => Boolean(camaraViaje.stream?.getVideoTracks?.().some((t) => t.readyState === 'live'))
-
-/**
- * Enciende la cámara delantera para todo el viaje y la deja en el <video> oculto.
- * Llamarla en el toque de «Iniciar viaje» (o «Activar cámara»): es la única vez que se pide el permiso.
- */
-export async function encenderCamaraViaje(video) {
-  if (viva() && camaraViaje.video === video) return
-  cerrarCamara(camaraViaje.stream)
-  const stream = await abrirCamara(CAMARAS[0].facingMode, LIGERA)
-  camaraViaje = { stream, video }
-  if (video) {
-    video.muted = true
-    video.playsInline = true
-    video.srcObject = stream
-    await video.play?.().catch(() => {})
-  }
-}
-
-/** Apaga la cámara del viaje (al finalizar o al salir de la pantalla). */
-export function apagarCamaraViaje() {
-  cerrarCamara(camaraViaje.stream)
-  if (camaraViaje.video) camaraViaje.video.srcObject = null
-  camaraViaje = { stream: null, video: null }
-}
-
-/** ¿La cámara del viaje sigue encendida? */
-export function camaraViajeEncendida() {
-  return viva()
+/** Al iniciar el viaje (en el toque del botón): pide el permiso y apaga la cámara de inmediato. */
+export async function pedirPermisoCamara() {
+  cerrarCamara(await abrirCamara())
 }
 
 /** Permiso ya dado, negado o por preguntar, sin encender la cámara (null si el navegador no lo dice). */
@@ -103,14 +71,18 @@ async function esperarImagen(video) {
 
 let fotoEnCurso = null
 
-/** Copia el fotograma actual de un <video> a un lienzo nuevo (null si todavía no hay imagen). */
-function copiarCuadro(video) {
-  if (!video?.videoWidth || !video.videoHeight) return null
-  const lienzo = document.createElement('canvas')
-  lienzo.width = video.videoWidth
-  lienzo.height = video.videoHeight
-  lienzo.getContext('2d')?.drawImage(video, 0, 0)
-  return lienzo
+// Cámara trasera: solo cuando el navegador tiene el permiso guardado para el sitio
+// (permissions.query = 'granted'). Si el navegador no lo dice o el permiso es «solo esta vez»,
+// se omite y va únicamente la foto del conductor: así el permiso se pide una sola vez, al iniciar.
+let traseraBloqueada = false
+async function traseraSinPreguntar() {
+  if (traseraBloqueada) return false
+  return (await permisoCamara()) === 'granted'
+}
+
+/** Al empezar un viaje nuevo se vuelve a permitir intentar la trasera. */
+export function reiniciarCamaras() {
+  traseraBloqueada = false
 }
 
 /** Enciende una cámara, espera a que la imagen se aclare, copia el fotograma a un lienzo nuevo y la apaga. */
@@ -169,47 +141,31 @@ export function unirCuadros(cuadros, canvas = document.createElement('canvas')) 
 }
 
 /**
- * Toma la foto del conductor (de la cámara del viaje, ya encendida) y, si el permiso está guardado,
- * la de la vía (trasera). Nunca abre una ventana de permiso: si la cámara del viaje se apagó y el
- * permiso no está guardado, lanza un error con motivo «preguntar» para que el conductor toque
- * «Activar cámara». Si ya se está tomando una foto, devuelve esa misma.
- * @param {HTMLVideoElement} video  <video> oculto de la cámara del viaje
+ * Toma la foto del conductor (cámara delantera) y la de la vía (trasera), una tras otra, y las
+ * une en una sola imagen. Si ya se está tomando, devuelve esa misma. Resuelve con la foto
+ * (data URL) o null; si ninguna cámara funciona, lanza el error de la primera (con `motivo`).
+ * @param {HTMLVideoElement} video  elemento oculto donde se recibe la imagen
  */
 export function tomarFotoRapida(video, canvas) {
   if (fotoEnCurso) return fotoEnCurso
   fotoEnCurso = (async () => {
     try {
-      const guardado = (await permisoCamara()) === 'granted'
-      if (!viva() && guardado) await encenderCamaraViaje(video).catch(() => {})
       const cuadros = []
-      if (viva()) {
-        const v = camaraViaje.video || video
-        await esperarImagen(v)
-        const lienzo = copiarCuadro(v)
-        if (lienzo) cuadros.push({ lienzo, etiqueta: CAMARAS[0].etiqueta })
-      }
-      if (guardado) {
-        // Video temporal dentro de la página (oculto): Safari no entrega imagen de un video suelto.
-        const temporal = document.createElement('video')
-        temporal.setAttribute('playsinline', '')
-        temporal.setAttribute('aria-hidden', 'true')
-        Object.assign(temporal.style, { position: 'fixed', width: '2px', height: '2px', opacity: '0', pointerEvents: 'none', left: '0', bottom: '0' })
-        document.body.appendChild(temporal)
+      let primerError = null
+      for (const [i, camara] of CAMARAS.entries()) {
+        // La trasera (vía) solo se abre si no va a aparecer la ventana de permiso: algunos celulares
+        // la tratan como un permiso aparte y preguntaban en cada evento (ver nota arriba).
+        if (i > 0 && !(await traseraSinPreguntar())) break
         try {
-          const lienzo = await cuadroDe(temporal, CAMARAS[1].facingMode)
-          if (lienzo) cuadros.push({ lienzo, etiqueta: CAMARAS[1].etiqueta })
-        } catch {
-          // sin cámara trasera o el celular no la deja abrir: va solo la del conductor
-        } finally {
-          temporal.remove()
+          const lienzo = await cuadroDe(video, camara.facingMode)
+          if (lienzo) cuadros.push({ lienzo, etiqueta: camara.etiqueta })
+        } catch (e) {
+          if (i > 0 && e.motivo === 'denegada') traseraBloqueada = true // no se vuelve a intentar en el viaje
+          primerError = primerError || e
+          if (e.motivo === 'denegada' || e.motivo === 'sin_soporte') break // la otra fallaría igual
         }
-        if (!viva()) await encenderCamaraViaje(camaraViaje.video || video).catch(() => {})
       }
-      if (!cuadros.length) {
-        const e = new Error('La cámara se apagó')
-        e.motivo = 'preguntar'
-        throw e
-      }
+      if (!cuadros.length && primerError) throw primerError
       return unirCuadros(cuadros, canvas)
     } finally {
       fotoEnCurso = null
@@ -220,7 +176,7 @@ export function tomarFotoRapida(video, canvas) {
 
 export const MENSAJE_CAMARA = {
   pendiente: 'Se activa al iniciar el viaje',
-  lista: 'Lista: toma una foto en cada evento (frenada, aceleración o exceso de velocidad) sin volver a pedir permiso',
+  lista: 'Lista: se enciende solo un instante para la foto de cada evento (frenada, aceleración o exceso de velocidad)',
   tomando: 'Tomando las fotos (conductor y vía)…',
   preguntar: 'Falta el permiso: toca «Activar cámara»',
   denegada: 'Sin permiso: el viaje sigue, pero sin fotos. Permite la cámara en los ajustes del navegador para este sitio',
