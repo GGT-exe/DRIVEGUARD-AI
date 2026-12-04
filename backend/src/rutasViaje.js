@@ -13,7 +13,7 @@
 const express = require('express');
 const { esUuid, enteroAcotado } = require('./validaciones');
 const { normalizarRol } = require('./middlewareRol');
-const { registrarAuditoria } = require('./auditoria');
+const { registrarAuditoria, trazaDe } = require('./auditoria');
 const { responderError } = require('./manejarError');
 
 // Un recorrido abierto hace más de este tiempo se considera abandonado y no se retoma.
@@ -72,7 +72,7 @@ function crearRutasViaje({ prisma, verificarToken }) {
   async function recorridoAbierto(conductorId) {
     const desde = new Date(Date.now() - HORAS_PARA_RETOMAR * 3600 * 1000);
     return prisma.recorridos.findFirst({
-      where: { conductor_id: conductorId, fecha_fin: null, fecha_inicio: { gte: desde } },
+      where: { conductor_id: conductorId, fecha_fin: null, fecha_inicio: { gte: desde }, eliminado_en: null },
       orderBy: { fecha_inicio: 'desc' },
     });
   }
@@ -86,7 +86,7 @@ function crearRutasViaje({ prisma, verificarToken }) {
       const recorrido = await prisma.recorridos.create({
         data: { conductor_id: req.conductor.id, vehiculo_id, fecha_inicio: new Date(), fecha_fin: null },
       });
-      await registrarAuditoria(prisma, req.usuario.id, 'iniciar_viaje', recorrido.id);
+      await registrarAuditoria(prisma, req.usuario.id, 'iniciar_viaje', recorrido.id, { entidad: 'recorrido', entidad_id: recorrido.id, ...trazaDe(req) });
       res.status(201).json({ recorrido, conductor_id: req.conductor.id, retomado: false });
     } catch (error) {
       responderError(res, error);
@@ -107,6 +107,7 @@ function crearRutasViaje({ prisma, verificarToken }) {
       const recorridos = await prisma.recorridos.findMany({
         where: {
           conductor_id: req.conductor.id,
+          eliminado_en: null,
           oculto_conductor: req.query.ocultos === '1' ? true : { not: true },
         },
         orderBy: { fecha_inicio: 'desc' },
@@ -142,13 +143,16 @@ function crearRutasViaje({ prisma, verificarToken }) {
     try {
       if (!esUuid(req.params.id)) return res.status(400).json({ error: 'id no es un UUID válido' });
       if (typeof req.body?.oculto !== 'boolean') return res.status(400).json({ error: 'Envía oculto: true o false' });
-      const recorrido = await prisma.recorridos.findFirst({ where: { id: req.params.id, conductor_id: req.conductor.id } });
+      const recorrido = await prisma.recorridos.findFirst({ where: { id: req.params.id, conductor_id: req.conductor.id, eliminado_en: null } });
       if (!recorrido) return res.status(404).json({ error: 'No tienes un viaje con ese id' });
       if (req.body.oculto && !recorrido.fecha_fin) {
         return res.status(409).json({ error: 'Este viaje está en curso: finalízalo antes de ocultarlo' });
       }
       const actualizado = await prisma.recorridos.update({ where: { id: recorrido.id }, data: { oculto_conductor: req.body.oculto } });
-      await registrarAuditoria(prisma, req.usuario.id, req.body.oculto ? 'ocultar_viaje' : 'mostrar_viaje', recorrido.id);
+      await registrarAuditoria(prisma, req.usuario.id, req.body.oculto ? 'ocultar_viaje' : 'mostrar_viaje', recorrido.id, {
+        entidad: 'recorrido', entidad_id: recorrido.id, ...trazaDe(req),
+        antes: { oculto: Boolean(recorrido.oculto_conductor) }, despues: { oculto: req.body.oculto },
+      });
       res.json({ id: actualizado.id, oculto: Boolean(actualizado.oculto_conductor) });
     } catch (error) {
       responderError(res, error);
@@ -158,12 +162,12 @@ function crearRutasViaje({ prisma, verificarToken }) {
   router.post('/viajes/:id/finalizar', verificarToken, soloConductor, async (req, res) => {
     try {
       if (!esUuid(req.params.id)) return res.status(400).json({ error: 'id no es un UUID válido' });
-      const recorrido = await prisma.recorridos.findFirst({ where: { id: req.params.id, conductor_id: req.conductor.id } });
+      const recorrido = await prisma.recorridos.findFirst({ where: { id: req.params.id, conductor_id: req.conductor.id, eliminado_en: null } });
       if (!recorrido) return res.status(404).json({ error: 'No tienes un recorrido con ese id' });
       if (recorrido.fecha_fin) return res.json({ recorrido });
       const cerrado = await prisma.recorridos.update({ where: { id: recorrido.id }, data: { fecha_fin: new Date() } });
       estadoVelocidad.delete(recorrido.id);
-      await registrarAuditoria(prisma, req.usuario.id, 'finalizar_viaje', recorrido.id);
+      await registrarAuditoria(prisma, req.usuario.id, 'finalizar_viaje', recorrido.id, { entidad: 'recorrido', entidad_id: recorrido.id, ...trazaDe(req) });
       res.json({ recorrido: cerrado });
     } catch (error) {
       responderError(res, error);

@@ -132,7 +132,7 @@ async function consultarFilasRanking(prisma, { desde, flota_id } = {}) {
     FROM recorridos r
     JOIN conductores c ON c.id = r.conductor_id
     LEFT JOIN lecturas_sensor ls ON ls.recorrido_id = r.id
-    WHERE r.fecha_inicio >= $1::timestamp${filtroFlota}
+    WHERE r.fecha_inicio >= $1::timestamp AND r.eliminado_en IS NULL${filtroFlota}
     GROUP BY r.id, c.nombre
   `, ...valores);
 }

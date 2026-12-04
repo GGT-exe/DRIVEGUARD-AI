@@ -22,6 +22,7 @@ const DEFAULTS = {
   clasificaciones_ia: () => ({ fecha: new Date() }),
   flotas: () => ({ descripcion: null, fecha_registro: new Date() }),
   vehiculos: () => ({ flota_id: null, fecha_registro: new Date() }),
+  alertas_enviadas: () => ({ fecha_envio: new Date(), estado: 'enviada' }),
   // US-35
   clientes_api: () => ({ activo: true, limite_por_minuto: 60, webhook_url: null, webhook_secreto: null, fecha_registro: new Date(), ultimo_uso: null }),
   webhook_envios: () => ({ fecha: new Date(), intentos: 1, codigo_http: null, detalle: null }),
@@ -29,8 +30,11 @@ const DEFAULTS = {
 };
 
 function cumple(valor, condicion) {
+  // Como en SQL: una columna que no existe en la fila de prueba vale NULL.
+  if (condicion === null) return valor === null || valor === undefined;
   if (condicion !== null && typeof condicion === 'object' && !(condicion instanceof Date)) {
     if ('in' in condicion && !condicion.in.includes(valor)) return false;
+    if ('notIn' in condicion && condicion.notIn.includes(valor)) return false;
     const hay = valor !== null && valor !== undefined;
     if ('not' in condicion && (condicion.not === null ? !hay : valor === condicion.not)) return false;
     if ('gt' in condicion && !(hay && valor > condicion.gt)) return false;
@@ -106,6 +110,18 @@ function crearModelo(nombre, filas) {
       objetivo.forEach((f) => Object.assign(f, data));
       return { count: objetivo.length };
     },
+    async deleteMany({ where } = {}) {
+      let n = 0;
+      for (let i = filas.length - 1; i >= 0; i--) {
+        if (coincide(filas[i], where)) { filas.splice(i, 1); n++; }
+      }
+      return { count: n };
+    },
+    async delete({ where }) {
+      const i = filas.findIndex((x) => coincide(x, where));
+      if (i < 0) throw new Error(`No existe el registro a borrar en ${nombre}`);
+      return filas.splice(i, 1)[0];
+    },
     async count({ where } = {}) {
       return filas.filter((f) => coincide(f, where)).length;
     },
@@ -114,7 +130,14 @@ function crearModelo(nombre, filas) {
 
 function crearFakePrisma() {
   const tablas = {};
-  const prisma = { tablas, async $disconnect() {} };
+  const prisma = {
+    tablas,
+    async $disconnect() {},
+    // Transacción simulada: ejecuta en orden (sin deshacer si falla).
+    async $transaction(arg) {
+      return typeof arg === 'function' ? arg(prisma) : Promise.all(arg);
+    },
+  };
   for (const nombre of Object.keys(DEFAULTS)) {
     tablas[nombre] = [];
     prisma[nombre] = crearModelo(nombre, tablas[nombre]);

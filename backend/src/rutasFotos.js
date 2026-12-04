@@ -42,7 +42,7 @@ function crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerCondu
     }
     if (conductores === null) return null;
     if (conductores.length === 0) return [];
-    return (await prisma.recorridos.findMany({ where: { conductor_id: { in: conductores } }, select: { id: true } })).map((r) => r.id);
+    return (await prisma.recorridos.findMany({ where: { conductor_id: { in: conductores }, eliminado_en: null }, select: { id: true } })).map((r) => r.id);
   }
 
   router.get('/incidentes/fotos', verificarToken, async (req, res) => {
@@ -61,7 +61,7 @@ function crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerCondu
       // Nombre del conductor de cada incidente (por su recorrido).
       const idsRecorridos = [...new Set(incidentes.map((i) => i.recorrido_id).filter(Boolean))];
       const recorridos = idsRecorridos.length
-        ? await prisma.recorridos.findMany({ where: { id: { in: idsRecorridos } }, select: { id: true, conductor_id: true, fecha_inicio: true, fecha_fin: true } })
+        ? await prisma.recorridos.findMany({ where: { id: { in: idsRecorridos } }, select: { id: true, conductor_id: true, fecha_inicio: true, fecha_fin: true, eliminado_en: true } })
         : [];
       const idsConductores = [...new Set(recorridos.map((r) => r.conductor_id).filter(Boolean))];
       const conductores = idsConductores.length
@@ -71,7 +71,8 @@ function crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerCondu
       const viajeDe = new Map(recorridos.map((r) => [r.id, r]));
       const nombreDe = new Map(conductores.map((c) => [c.id, c.nombre]));
 
-      res.json(incidentes.map((i) => {
+      // Las fotos de un viaje eliminado no se listan (siguen guardadas para la auditoría).
+      res.json(incidentes.filter((i) => !viajeDe.get(i.recorrido_id)?.eliminado_en).map((i) => {
         const conductorId = conductorDe.get(i.recorrido_id) || null;
         const viaje = viajeDe.get(i.recorrido_id);
         return {

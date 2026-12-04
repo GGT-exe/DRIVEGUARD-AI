@@ -217,7 +217,7 @@ function crearRutasIntegracion({ prisma, verificarToken, verificarRol, limitador
       const conductores = await conductoresDeFlota(prisma, req.clienteApi.flota_id);
       const nombres = new Map(conductores.map((c) => [c.id, c.nombre]));
       const recorridos = conductores.length
-        ? await prisma.recorridos.findMany({ where: { conductor_id: { in: [...nombres.keys()] } }, select: { id: true, conductor_id: true } })
+        ? await prisma.recorridos.findMany({ where: { conductor_id: { in: [...nombres.keys()] }, eliminado_en: null }, select: { id: true, conductor_id: true } })
         : [];
       const conductorDe = new Map(recorridos.map((r) => [r.id, r.conductor_id]));
 
@@ -253,7 +253,7 @@ function crearRutasIntegracion({ prisma, verificarToken, verificarRol, limitador
       const resultado = [];
       for (const c of conductores) {
         const recorridos = await prisma.recorridos.findMany({
-          where: { conductor_id: c.id }, orderBy: { fecha_inicio: 'desc' }, take: 10, select: { id: true, fecha_inicio: true },
+          where: { conductor_id: c.id, eliminado_en: null }, orderBy: { fecha_inicio: 'desc' }, take: 10, select: { id: true, fecha_inicio: true },
         });
         const niveles = [];
         for (const r of recorridos) {

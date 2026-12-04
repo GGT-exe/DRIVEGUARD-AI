@@ -33,6 +33,7 @@ const { opcionesOrigen } = require('./origenes');                               
 const { crearRutasRecuperacion } = require('./rutasRecuperacion');             // recuperar contraseña
 const { crearRutasAsistente } = require('./asistenteIa');                       // Asistente IA
 const { crearRutasFotos, fotoValida } = require('./rutasFotos');                 // US-05: fotos de emergencia del celular
+const { crearRutasEdicionViajes } = require('./rutasEdicionViajes');      // edición y eliminación de viajes con auditoría
 const { calcularEstadoRecorrido, LIMITE_VELOCIDAD } = require('./nivelSeguridad'); // H27
 const { enteroAcotado, esUuid } = require('./validaciones');                  // H27
 const { crearRutasRanking } = require('./ranking');                             // US-30
@@ -267,6 +268,9 @@ app.use(crearRutasIntegracion({ prisma, verificarToken, verificarRol }));
 // US-05 — fotos de emergencia tomadas por el celular del conductor (lista y foto de cada incidente)
 app.use(crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerConductorUsuario }));
 
+// Editar, eliminar, restaurar y auditar viajes (administrador / gerente).
+app.use(crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDelUsuario }));
+
 // Lista los umbrales configurables para cualquier usuario autenticado.
 app.get('/configuracion', verificarToken, async (req, res) => {
   try {
@@ -350,9 +354,9 @@ app.get('/recorridos', verificarToken, async (req, res) => {
     const flota = flotaDelUsuario(req.usuario);
     const where = req.usuario.rol === 'conductor'
       ? conductor ? { conductor_id: conductor.id } : { conductor_id: '__sin_conductor__' }
-      : flota ? { conductores: { flota_id: flota } } : undefined;
+      : flota ? { conductores: { flota_id: flota } } : {};
     const recorridos = await prisma.recorridos.findMany({
-      where,
+      where: { ...where, eliminado_en: null }, // los viajes eliminados no se listan
       orderBy: { fecha_inicio: 'desc' },
       skip: (pagina - 1) * limite,
       take: limite,
@@ -640,7 +644,7 @@ app.get('/ia/recorridos-recientes', verificarToken, verificarRol('supervisor', '
     const limite = enteroAcotado(req.query.limite, 6, 1, 12);
     const flota = flotaDelUsuario(req.usuario);
     const recorridos = await prisma.recorridos.findMany({
-      where: flota ? { conductores: { flota_id: flota } } : undefined,
+      where: { ...(flota ? { conductores: { flota_id: flota } } : {}), eliminado_en: null },
       orderBy: { fecha_inicio: 'desc' },
       take: limite,
       select: { id: true, conductor_id: true, fecha_inicio: true, fecha_fin: true, conductores: { select: { nombre: true } } },
@@ -735,6 +739,7 @@ app.get('/incidentes/historial', verificarToken, async (req, res) => {
     const valores = [];
     let idx = 1;
 
+    condiciones.push('r.eliminado_en IS NULL'); // los viajes eliminados no aparecen en el historial
     let query = `
       SELECT i.id, c.nombre AS conductor, v.tipo AS tipo_vehiculo, v.placa,
              i.tipo, i.nivel_riesgo, i.fecha
@@ -810,7 +815,7 @@ app.get('/reportes/nivel-seguridad/:conductor_id', verificarToken, async (req, r
               0
           ) AS nivel_seguridad_promedio
       FROM conductores c
-      LEFT JOIN recorridos r ON r.conductor_id = c.id
+      LEFT JOIN recorridos r ON r.conductor_id = c.id AND r.eliminado_en IS NULL
       LEFT JOIN incidentes i ON i.recorrido_id = r.id
       WHERE c.id = ${conductor_id}::uuid
       GROUP BY c.nombre
@@ -936,7 +941,7 @@ app.get('/comparacion/nivel-seguridad', verificarToken, verificarRol('administra
       return res.status(400).json({ error: "fecha_inicio no puede ser posterior a fecha_fin" });
     }
 
-    const where = Object.keys(filtroFecha).length > 0 ? { fecha_inicio: filtroFecha } : {};
+    const where = Object.keys(filtroFecha).length > 0 ? { fecha_inicio: filtroFecha, eliminado_en: null } : { eliminado_en: null };
     const flotaComparacion = flotaDelUsuario(req.usuario); // US-34
     if (flotaComparacion) where.conductores = { flota_id: flotaComparacion };
 
@@ -1227,7 +1232,7 @@ async function generarReportesSemanal() {
       FROM recorridos r
       LEFT JOIN incidentes i ON i.recorrido_id = r.id
         AND i.fecha BETWEEN ${haceUnaSemana} AND ${hoy}
-      WHERE r.conductor_id = ${conductor.id}::uuid
+      WHERE r.conductor_id = ${conductor.id}::uuid AND r.eliminado_en IS NULL
     `;
     const { total, altos, medios } = stats[0];
     const nivel = Math.max(0, 100 - Number(altos) * 10 - Number(medios) * 5);

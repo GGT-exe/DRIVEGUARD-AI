@@ -126,6 +126,8 @@ Base: `https://driveguard-backend-4uk5.onrender.com`. Autenticación: cabecera `
 | `POST /viajes/iniciar`, `GET /viajes/actual`, `POST /viajes/:id/finalizar` | conductor | Viaje desde el celular: crea o retoma el recorrido en curso y lo cierra |
 | `GET /viajes?limite=30` (`&ocultos=1` para los ocultos) | conductor | «Mis viajes»: sus recorridos con lecturas, eventos por tipo y cantidad de graves |
 | `PATCH /viajes/:id` `{oculto: true \| false}` | conductor | Oculta un viaje terminado de «Mis viajes» o lo vuelve a mostrar (no borra datos; queda en Auditoría) |
+| `PATCH /recorridos/:id`, `DELETE /recorridos/:id`, `POST /recorridos/:id/restaurar`, `DELETE /recorridos/:id/definitivo` (con `motivo`) | gerente / administrador (restaurar y borrado definitivo: solo administrador) | Editar, eliminar (borrado lógico), restaurar y borrar un viaje; todo queda en la auditoría con antes/después e impacto (ver `docs/evidencias/US-44-edicion-eliminacion-viajes.md`) |
+| `GET /recorridos/:id/historial-auditoria` (`/exportar?formato=xlsx\|pdf`) | supervisor / gerente / administrador | Línea de tiempo de cambios de un viaje y su exportación |
 | `POST /lecturas` `{recorrido_id, velocidad, aceleracion, lat?, lng?}` con token de conductor | conductor | Lectura del celular con GPS; solo en sus propios recorridos; genera alertas de frenada (aceleración ≤ −3), aceleración repentina (≥ +3) y exceso de velocidad |
 | `GET /api/externa/v1/incidentes`, `GET /api/externa/v1/niveles-riesgo` | sistema externo (`x-api-key`) | Datos de su flota, con límite por minuto (US-35, ver `docs/US-35-api-integracion.md`) |
 

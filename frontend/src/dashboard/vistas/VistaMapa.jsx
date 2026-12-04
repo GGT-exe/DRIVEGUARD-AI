@@ -3,6 +3,7 @@ import { useNotificaciones } from '../contextoNotificaciones'
 import { RIESGO, etiquetaTipo, formatearFechaHora, riesgoDe } from '../datos'
 import { MAX_RECORRIDOS_MAPA, useDatosMapa } from '../mapaDatos'
 import MapaIncidentes from '../MapaIncidentes'
+import { PanelViaje } from '../GestionViaje'
 
 export default function VistaMapa() {
   const { conductores } = useNotificaciones()
@@ -56,6 +57,11 @@ export default function VistaMapa() {
       </div>
 
       {mapa.error && <div className="errorbox" role="alert" style={{ margin: '0 0 12px' }}>{mapa.error}</div>}
+
+      {recorridoId && (
+        <PanelViaje key={recorridoId} recorridoId={recorridoId} onEliminado={() => { setRecorridoId(''); mapa.recargar() }} />
+      )}
+      {!recorridoId && <p className="field-hint" style={{ margin: '0 0 10px' }}>Elige un recorrido para ver sus datos, editarlo o eliminarlo y consultar su historial de cambios.</p>}
 
       <div className="panel">
         <MapaIncidentes datos={mapa.datos} riesgo={riesgo} recorridoId={recorridoId} alto={520} conductores={conductores} />

@@ -51,14 +51,14 @@ async function construirResumenFlota(prisma, { desde, hasta, flota_id, ahora = n
       FROM incidentes i
       JOIN recorridos r ON r.id = i.recorrido_id
       JOIN conductores c ON c.id = r.conductor_id
-      WHERE i.fecha BETWEEN $1::timestamp AND $2::timestamp${filtroFlota}
+      WHERE i.fecha BETWEEN $1::timestamp AND $2::timestamp AND r.eliminado_en IS NULL${filtroFlota}
       GROUP BY 1 ORDER BY 2 DESC`, ...valores),
     prisma.$queryRawUnsafe(`
       SELECT COUNT(DISTINCT r.id)::int AS recorridos,
              COUNT(DISTINCT r.conductor_id)::int AS conductores_activos
       FROM recorridos r
       JOIN conductores c ON c.id = r.conductor_id
-      WHERE r.fecha_inicio BETWEEN $1::timestamp AND $2::timestamp${filtroFlota}`, ...valores),
+      WHERE r.fecha_inicio BETWEEN $1::timestamp AND $2::timestamp AND r.eliminado_en IS NULL${filtroFlota}`, ...valores),
     obtenerRanking(prisma, { periodo: 'semana', periodos: 4, flota_id, ahora: fin }),
   ]);
 

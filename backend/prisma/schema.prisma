@@ -77,6 +77,12 @@ model recorridos {
   // «Mis viajes»: el conductor puede ocultar un viaje de su lista. No se borra nada:
   // el supervisor, el ranking y los reportes lo siguen viendo.
   oculto_conductor Boolean                 @default(false)
+  // Edición y eliminación de viajes (administrador / gerente). Borrado lógico: el viaje deja de
+  // verse en listados, mapa, historial, comparativos y reportes, pero se conserva para la auditoría.
+  notas              String?
+  eliminado_en       DateTime?             @db.Timestamp(6)
+  eliminado_por      String?               @db.Uuid
+  motivo_eliminacion String?
   incidentes      incidentes[]
   lecturas_sensor lecturas_sensor[]
   conductores     conductores?             @relation(fields: [conductor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -86,6 +92,7 @@ model recorridos {
   @@index([vehiculo_id], map: "idx_recorridos_vehiculo")
   @@index([fecha_inicio], map: "idx_recorridos_fecha_inicio") // H27: filtro por fechas de la comparación
   @@index([conductor_id, fecha_inicio], map: "idx_recorridos_conductor_fecha") // US-30 / US-34: ranking por conductor y periodo
+  @@index([eliminado_en], map: "idx_recorridos_eliminado")
 }
 
 model reportes_seguridad {
@@ -177,9 +184,19 @@ model auditoria {
   accion     String    @db.VarChar(50)
   detalle    String?
   fecha      DateTime? @default(now()) @db.Timestamp(6)
+  // Trazabilidad de cambios a los viajes (todas opcionales: las acciones anteriores no las usan).
+  entidad    String?   @db.VarChar(30) // p. ej. "recorrido"
+  entidad_id String?   @db.Uuid
+  rol        String?   @db.VarChar(20)
+  ip         String?   @db.VarChar(64)
+  motivo     String?
+  antes      Json?     // solo los campos que cambiaron
+  despues    Json?
+  impacto    Json?     // lecturas, incidentes, imágenes, puntos GPS y nivel de seguridad antes/después
 
   @@index([usuario_id], map: "idx_auditoria_usuario")
   @@index([fecha], map: "idx_auditoria_fecha")
+  @@index([entidad, entidad_id], map: "idx_auditoria_entidad")
 }
 
 // Historia 21 — Notificaciones al supervisor/gerente por eventos críticos

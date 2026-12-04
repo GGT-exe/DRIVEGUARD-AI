@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './api'
+import { ViajesEliminados } from './dashboard/GestionViaje'
 
 // Historia 23 — historial de auditoría (solo administrador).
 // Filtros por usuario, acción y rango de fechas; resultados paginados.
@@ -11,6 +12,12 @@ const ACCIONES = [
   { valor: 'cambio_configuracion', texto: 'Cambio de configuración' },
   { valor: 'exportar_reporte', texto: 'Exportación de reporte' },
   { valor: 'generar_reportes', texto: 'Generación de reportes' },
+  { valor: 'viaje_editado', texto: 'Viaje editado' },
+  { valor: 'viaje_eliminado', texto: 'Viaje eliminado' },
+  { valor: 'viaje_restaurado', texto: 'Viaje restaurado' },
+  { valor: 'viaje_eliminado_definitivo', texto: 'Viaje borrado definitivamente' },
+  { valor: 'exportar_historial_viaje', texto: 'Exportación del historial de un viaje' },
+  { valor: 'ocultar_viaje', texto: 'Viaje ocultado por el conductor' },
 ]
 
 const TEXTO_ACCION = Object.fromEntries(ACCIONES.map((a) => [a.valor, a.texto]))
@@ -93,6 +100,8 @@ function HistorialAuditoria() {
   }
 
   return (
+    <>
+    <ViajesEliminados />
     <section className="panel" aria-label="Historial de auditoría">
       <div className="panel-head">
         <h2>Historial de auditoría</h2>
@@ -163,7 +172,7 @@ function HistorialAuditoria() {
                     <td className="mono">{fila.fecha ? new Date(fila.fecha).toLocaleString('es-CO') : '—'}</td>
                     <td>{fila.usuario ? `${fila.usuario.nombre} (${fila.usuario.correo})` : 'Sin usuario identificado'}</td>
                     <td>{TEXTO_ACCION[fila.accion] || fila.accion}</td>
-                    <td>{fila.detalle || '—'}</td>
+                    <td>{fila.detalle || '—'}{fila.motivo ? ` · Motivo: «${fila.motivo}»` : ''}{fila.rol ? ` · Rol: ${fila.rol}` : ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -182,6 +191,7 @@ function HistorialAuditoria() {
         </>
       )}
     </section>
+    </>
   )
 }
 

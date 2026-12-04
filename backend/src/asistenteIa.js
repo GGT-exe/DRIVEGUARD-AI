@@ -58,7 +58,7 @@ async function construirResumen(prisma, usuario, ahora = new Date()) {
   const desde = new Date(ahora.getTime() - DIAS * 86400000);
   const recorridos = nombres.size
     ? await prisma.recorridos.findMany({
-      where: { conductor_id: { in: [...nombres.keys()] }, fecha_inicio: { gte: desde } },
+      where: { conductor_id: { in: [...nombres.keys()] }, fecha_inicio: { gte: desde }, eliminado_en: null },
       orderBy: { fecha_inicio: 'desc' },
       take: MAX_RECORRIDOS,
     })

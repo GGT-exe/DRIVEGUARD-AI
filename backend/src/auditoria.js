@@ -4,14 +4,32 @@
 
 const { esUuid, parsearFecha, enteroAcotado } = require('./validaciones');
 
-async function registrarAuditoria(prisma, usuario_id, accion, detalle) {
+const CAMPOS_TRAZA = ['entidad', 'entidad_id', 'rol', 'ip', 'motivo', 'antes', 'despues', 'impacto'];
+
+/**
+ * Registra una acción auditable. `traza` (opcional) agrega la trazabilidad de los cambios a los
+ * viajes: { entidad, entidad_id, rol, ip, motivo, antes, despues, impacto }.
+ * Nunca lanza: un fallo de la auditoría se avisa en el log (y devuelve null).
+ * Con { estricto: true } sí lanza, para que la operación que audita se pueda deshacer.
+ */
+async function registrarAuditoria(prisma, usuario_id, accion, detalle, traza = {}, { estricto = false } = {}) {
+  const extra = {};
+  // null se omite: la columna queda en NULL (Prisma no acepta null directo en columnas Json).
+  for (const campo of CAMPOS_TRAZA) if (traza[campo] !== undefined && traza[campo] !== null) extra[campo] = traza[campo];
   try {
-    await prisma.auditoria.create({
-      data: { usuario_id, accion, detalle }
+    return await prisma.auditoria.create({
+      data: { usuario_id, accion, detalle, ...extra }
     });
   } catch (error) {
+    if (estricto) throw error;
     console.error('No se pudo registrar la auditoría:', error.message);
+    return null;
   }
+}
+
+/** Quién y desde dónde: rol e IP de la petición, para la traza de auditoría. */
+function trazaDe(req) {
+  return { rol: req.usuario?.rol || null, ip: String(req.ip || req.socket?.remoteAddress || '').slice(0, 64) || null };
 }
 
 /**
@@ -110,8 +128,15 @@ async function consultarAuditoria(prisma, query = {}) {
       accion: f.accion,
       detalle: f.detalle,
       fecha: f.fecha,
+      entidad: f.entidad ?? null,
+      entidad_id: f.entidad_id ?? null,
+      rol: f.rol ?? null,
+      motivo: f.motivo ?? null,
+      antes: f.antes ?? null,
+      despues: f.despues ?? null,
+      impacto: f.impacto ?? null,
     })),
   };
 }
 
-module.exports = { registrarAuditoria, auditar, construirFiltroAuditoria, consultarAuditoria };
+module.exports = { registrarAuditoria, trazaDe, auditar, construirFiltroAuditoria, consultarAuditoria };
