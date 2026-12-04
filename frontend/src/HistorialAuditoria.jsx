@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from './api'
 import { ViajesEliminados } from './dashboard/GestionViaje'
+import InformeAuditoria from './dashboard/InformeAuditoria'
 
 // Historia 23 — historial de auditoría (solo administrador).
 // Filtros por usuario, acción y rango de fechas; resultados paginados.
@@ -18,6 +19,9 @@ const ACCIONES = [
   { valor: 'viaje_eliminado_definitivo', texto: 'Viaje borrado definitivamente' },
   { valor: 'exportar_historial_viaje', texto: 'Exportación del historial de un viaje' },
   { valor: 'ocultar_viaje', texto: 'Viaje ocultado por el conductor' },
+  { valor: 'umbral_modificado', texto: 'Umbral modificado' },
+  { valor: 'umbral_intento_denegado', texto: 'Intento de cambio de umbral denegado' },
+  { valor: 'generar_informe_auditoria', texto: 'Informe de auditoría generado' },
 ]
 
 const TEXTO_ACCION = Object.fromEntries(ACCIONES.map((a) => [a.valor, a.texto]))
@@ -101,6 +105,7 @@ function HistorialAuditoria() {
 
   return (
     <>
+    <InformeAuditoria />
     <ViajesEliminados />
     <section className="panel" aria-label="Historial de auditoría">
       <div className="panel-head">
