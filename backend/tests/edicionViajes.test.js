@@ -126,6 +126,8 @@ test('editar: guarda solo lo que cambió, con antes/después, motivo, rol, IP e 
   assert.equal(a.entidad, 'recorrido');
   assert.equal(a.entidad_id, VIAJE);
   assert.equal(a.rol, 'gerente');
+  assert.deepEqual(a.impacto.cuenta, { id: 'u0000002-0000-4000-8000-000000000002', nombre: 'Gina Gerente', correo: 'gerente@prueba.test', rol: 'gerente' }, 'la cuenta queda copiada en el registro');
+  assert.ok(a.fecha instanceof Date, 'fecha y hora');
   assert.equal(a.motivo, MOTIVO);
   assert.ok(a.ip);
   assert.deepEqual(a.antes, { notas: null });
@@ -161,6 +163,11 @@ test('eliminar (administrador): borrado lógico con motivo; el viaje sale de los
 
   const a = ultimaAuditoria('viaje_eliminado');
   assert.equal(a.motivo, MOTIVO);
+  assert.equal(a.impacto.cuenta.nombre, 'Ana Admin');
+  assert.equal(a.impacto.cuenta.correo, 'administrador@prueba.test');
+  assert.equal(a.impacto.cuenta.rol, 'administrador');
+  assert.equal(a.entidad_id, VIAJE);
+  assert.ok(a.ip);
   assert.equal(a.impacto.imagenes, 1);
   assert.equal(a.impacto.nivel_seguridad_antes, 90);
   assert.equal(a.impacto.nivel_seguridad_despues, null);
@@ -220,6 +227,7 @@ test('borrado definitivo: solo de un viaje ya eliminado, con el código; borra e
   assert.equal(fake.tablas.alertas_enviadas.length, 0);
 
   const a = ultimaAuditoria('viaje_eliminado_definitivo');
+  assert.equal(a.impacto.cuenta.nombre, 'Ana Admin');
   assert.equal(a.impacto.lecturas_borradas, 5);
   assert.equal(a.impacto.imagenes_eliminadas.length, 1);
   assert.equal(JSON.stringify(a).includes('base64'), false, 'la auditoría no guarda la imagen, solo su referencia');

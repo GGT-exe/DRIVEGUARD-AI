@@ -100,6 +100,17 @@ async function impactoDe(prisma, id) {
   return { lecturas, incidentes, imagenes, puntos_gps, nivel_seguridad: estado.nivel_seguridad };
 }
 
+/**
+ * Cuenta que hace el cambio (id, nombre, correo y rol), copiada dentro del registro de auditoría:
+ * así el registro dice quién fue aunque después cambien o se borren los datos del usuario.
+ */
+async function cuentaDe(prisma, usuario) {
+  const u = usuario?.id
+    ? await prisma.usuarios.findUnique({ where: { id: usuario.id }, select: { id: true, nombre: true, correo: true, rol: true } }).catch(() => null)
+    : null;
+  return { id: usuario?.id || null, nombre: u?.nombre || null, correo: u?.correo || usuario?.correo || null, rol: u?.rol || usuario?.rol || null };
+}
+
 function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDelUsuario }) {
   const router = express.Router();
   const gestores = verificarRol('administrador', 'gerente');
@@ -236,7 +247,7 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
         const impacto = await impactoDe(tx, viaje.id);
         await registrarAuditoria(tx, req.usuario.id, 'viaje_editado', `${codigoViaje(viaje.id)}: ${Object.keys(despues).join(', ')}`, {
           entidad: ENTIDAD, entidad_id: viaje.id, ...trazaDe(req), motivo, antes, despues,
-          impacto: { ...impacto, nivel_seguridad_antes: nivelAntes, nivel_seguridad_despues: impacto.nivel_seguridad },
+          impacto: { cuenta: await cuentaDe(tx, req.usuario), ...impacto, nivel_seguridad_antes: nivelAntes, nivel_seguridad_despues: impacto.nivel_seguridad },
         }, { estricto: true });
         return r;
       });
@@ -269,7 +280,7 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
           antes: { eliminado_en: null },
           despues: { eliminado_en: ahora.toISOString() },
           // Nada se borra: lecturas, incidentes e imágenes quedan ocultos junto con el viaje.
-          impacto: { ...impacto, ocultos: true, nivel_seguridad_antes: impacto.nivel_seguridad, nivel_seguridad_despues: null },
+          impacto: { cuenta: await cuentaDe(tx, req.usuario), ...impacto, ocultos: true, nivel_seguridad_antes: impacto.nivel_seguridad, nivel_seguridad_despues: null },
         }, { estricto: true });
       });
       res.json({ id: viaje.id, codigo: codigoViaje(viaje.id), eliminado: true, impacto });
@@ -294,7 +305,7 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
           entidad: ENTIDAD, entidad_id: viaje.id, ...trazaDe(req), motivo: datos.data.motivo,
           antes: { eliminado_en: normalizar(viaje.eliminado_en), motivo_eliminacion: viaje.motivo_eliminacion || null },
           despues: { eliminado_en: null, motivo_eliminacion: null },
-          impacto: { ...impacto, nivel_seguridad_antes: null, nivel_seguridad_despues: impacto.nivel_seguridad },
+          impacto: { cuenta: await cuentaDe(tx, req.usuario), ...impacto, nivel_seguridad_antes: null, nivel_seguridad_despues: impacto.nivel_seguridad },
         }, { estricto: true });
       });
       res.json({ id: viaje.id, codigo: codigoViaje(viaje.id), eliminado: false });
@@ -335,6 +346,7 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
           },
           despues: null,
           impacto: {
+            cuenta: await cuentaDe(tx, req.usuario),
             ...impacto, alertas_borradas: alertas.count, incidentes_borrados: inc.count, lecturas_borradas: lec.count,
             imagenes_eliminadas: imagenesEliminadas, nivel_seguridad_antes: impacto.nivel_seguridad, nivel_seguridad_despues: null,
           },
@@ -365,8 +377,11 @@ function crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDe
         fecha: f.fecha,
         accion: f.accion,
         etiqueta: ETIQUETA_ACCION[f.accion] || f.accion,
-        responsable: u ? { nombre: u.nombre, correo: u.correo } : null,
-        rol: f.rol || u?.rol || null,
+        // La cuenta copiada en el registro manda; si no existe (registros anteriores), se busca el usuario.
+        responsable: f.impacto?.cuenta?.nombre || f.impacto?.cuenta?.correo
+          ? { nombre: f.impacto.cuenta.nombre, correo: f.impacto.cuenta.correo }
+          : u ? { nombre: u.nombre, correo: u.correo } : null,
+        rol: f.rol || f.impacto?.cuenta?.rol || u?.rol || null,
         ip: f.ip || null,
         motivo: f.motivo || null,
         antes: f.antes ?? null,
