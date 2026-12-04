@@ -29,10 +29,16 @@ Cuando el nivel de seguridad de un recorrido cae bajo el umbral (por defecto 50)
 El administrador puede bajar la sensibilidad en *Umbrales* (por ejemplo, frenada brusca desde −3,5 en vez de −3).
 
 **¿La cámara del celular graba video?**
-No, y tampoco queda encendida (eso calentaba el celular). Durante «Mi viaje» las cámaras solo se encienden un instante cuando ocurre un evento —frenada brusca, aceleración repentina o exceso de velocidad—: la delantera toma una foto del conductor y la trasera una de la vía, una tras otra (el navegador del celular no deja usar las dos al mismo tiempo), y se apagan. Las dos fotos llegan unidas en **una sola imagen**. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
+No. Toma una foto en cada evento —frenada brusca, aceleración repentina o exceso de velocidad—. El permiso se pide **una sola vez**, al iniciar el viaje: la cámara delantera queda encendida en baja resolución durante el viaje (sin mostrarse) y cada foto se copia de ella. Si el navegador tiene el permiso guardado para el sitio, se agrega la foto de la vía con la cámara trasera, unida en **una sola imagen**. Esa foto llega al supervisor en la pestaña *Cámara*. Si el conductor no da el permiso, el viaje funciona igual, sin fotos.
 
 **¿Cómo registro mi vehículo?**
 En **Mi viaje**, antes de iniciar, pulsa **Agregar mi vehículo** y escribe el tipo y la placa (la marca y el modelo son opcionales). Queda en tu flota y cada viaje se guarda con ese vehículo, así el supervisor puede filtrar el historial por tipo de vehículo. Con **Corregir** arreglas un dato; si manejas varios vehículos, agrega cada uno y elige con cuál sales antes de iniciar.
+
+**¿Por qué antes la cámara pedía permiso en cada frenada?**
+Porque la cámara se abría y se cerraba en cada evento, y algunos navegadores (Safari del iPhone, o Chrome con «Solo esta vez») vuelven a preguntar cada vez que se abre. Desde el 04/12/2026 se pide una sola vez al iniciar el viaje. Para no ver nunca la pregunta y tener también la foto de la vía, en los ajustes del navegador elige «Permitir» la cámara para este sitio.
+
+**¿Dónde veo en vivo a los conductores?**
+En la pestaña **Mapa** (supervisor, gerente y administrador), arriba, en **Conductores en vivo**. En **Conductor** eliges a quién seguir.
 
 **¿Puedo borrar un viaje de «Mis viajes»?**
 Puedes **ocultarlo** con «Ocultar este viaje» (por ejemplo, un viaje de prueba): sale de tu lista, pero no se borra. Tu supervisor, el ranking y los reportes lo siguen viendo, porque los eventos de riesgo no se pueden eliminar. En la pestaña «Ocultos» lo puedes mostrar de nuevo. El viaje en curso no se puede ocultar hasta finalizarlo.

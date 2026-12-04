@@ -42,7 +42,7 @@ export const PESTANAS = [
   { id: 'asistente', etiqueta: 'Asistente IA', icono: 'ia', roles: MONITOREO, titulo: 'Asistente IA', sub: 'Resumen de la flota y preguntas a la inteligencia artificial sobre los datos.' },
   { id: 'camara', etiqueta: 'Cámara', icono: 'camara', roles: MONITOREO, titulo: 'Monitoreo por cámara', sub: 'Fotos que toma el celular del conductor en cada frenada, aceleración repentina o exceso de velocidad, y registro manual con imagen.' },
   // El mapa de incidentes de la flota es para quien supervisa; el conductor ve su ruta en «Mi viaje».
-  { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: TODOS, titulo: 'Mapa de incidentes', sub: 'Dónde ocurrieron los accidentes y los posibles accidentes, por nivel de riesgo.' },
+  { id: 'mapa', etiqueta: 'Mapa', icono: 'mapa', roles: TODOS, titulo: 'Mapa en vivo e incidentes', sub: 'Dónde van ahora los conductores en viaje y dónde ocurrieron los incidentes, por nivel de riesgo.' },
   { id: 'alertas', etiqueta: 'Alertas', icono: 'alerta', roles: MONITOREO, titulo: 'Alertas y notificaciones', sub: 'Alertas en vivo de la flota y notificaciones de eventos críticos.' },
   { id: 'historial', etiqueta: 'Historial', icono: 'historial', roles: MONITOREO, titulo: 'Historial de incidentes', sub: 'Filtra por conductor, tipo de vehículo y fechas.' },
   { id: 'ranking', etiqueta: 'Ranking', icono: 'tendencia', roles: GERENCIA, titulo: 'Ranking y tendencias de riesgo', sub: 'Qué conductores tienen más riesgo y cómo cambian semana a semana.' },

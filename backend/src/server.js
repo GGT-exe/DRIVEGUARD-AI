@@ -42,6 +42,7 @@ const { crearRutasReportesAutomaticos, enviarReporteAutomatico } = require('./re
 const { transportePorDefecto } = require('./correo');                           // US-31
 const { clasificarRecorrido, estadoIa } = require('./iaRiesgo');                // US-32 / US-38
 const { crearRutasVehiculos } = require('./rutasVehiculos');                    // US-48
+const { crearRutasEnVivo } = require('./rutasEnVivo');                          // mapa en vivo de la flota
 const { crearRutasFlotas } = require('./rutasFlotas');                          // US-34
 const { crearRutasIntegracion, notificarWebhooks } = require('./integracionExterna'); // US-35
 const { obtenerUmbralesLectura, clasificarFrenada, clasificarAceleracion, umbralAplicado } = require('./umbralesLectura'); // H26 #8, US-22
@@ -273,6 +274,7 @@ app.use(crearRutasFotos({ prisma, verificarToken, flotaDelUsuario, obtenerConduc
 
 // Editar, eliminar, restaurar y auditar viajes (administrador / gerente).
 app.use(crearRutasEdicionViajes({ prisma, verificarToken, verificarRol, flotaDelUsuario }));
+app.use(crearRutasEnVivo({ prisma, verificarToken, verificarRol, flotaDelUsuario }));
 
 // Lista los umbrales configurables para cualquier usuario autenticado.
 app.get('/configuracion', verificarToken, async (req, res) => {

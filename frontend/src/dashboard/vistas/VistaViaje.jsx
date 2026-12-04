@@ -8,7 +8,7 @@ import { useNotificaciones } from '../contextoNotificaciones'
 import { crearDetector, leerMovimiento, pedirPermisoMovimiento } from '../detectorMovimiento'
 import { agregaPunto, crearFiltroGps, distanciaMetros } from '../filtroGps'
 import { ajustarACalles } from '../ajusteCalles'
-import { MENSAJE_CAMARA, pedirPermisoCamara, permisoCamara, tomarFotoRapida } from '../camaraViaje'
+import { MENSAJE_CAMARA, apagarCamaraViaje, encenderCamaraViaje, permisoCamara, tomarFotoRapida } from '../camaraViaje'
 
 // Mi viaje — US-02 y US-03 con el celular real (antes solo con el simulador).
 //  - GPS del teléfono (Geolocation del navegador): posición, calles en el mapa, ruta y velocidad.
@@ -270,28 +270,37 @@ export default function VistaViaje() {
     return () => clearInterval(id)
   }, [activo, refrescarMarcas])
 
-  // ---- Cámaras (US-05): se encienden solo un instante para las fotos de cada evento ----
-  // Dejarla encendida todo el viaje calentaba el celular. Al iniciar el viaje (en el toque del
-  // botón) solo se pide el permiso; en cada evento (frenada, aceleración o exceso de velocidad) se toma
-  // una foto con la delantera (conductor) y otra con la trasera (vía), una tras otra (≈ 2-3 s).
+  // ---- Cámaras (US-05): el permiso se pide una sola vez, al iniciar el viaje ----
+  // La cámara del conductor queda encendida en baja resolución todo el viaje (camaraViaje.js) y cada
+  // foto se copia de ella; la de la vía se agrega solo si el permiso quedó guardado en el navegador.
   useEffect(() => { camaraLista.current = camara === 'lista' || camara === 'tomando' }, [camara])
 
   const prepararCamara = useCallback(async (conToque) => {
     if (conToque) {
       try {
-        await pedirPermisoCamara()
+        await encenderCamaraViaje(videoCamara.current)
         setCamara('lista')
       } catch (e) {
         setCamara(e.motivo || 'error')
       }
       return
     }
-    // Viaje retomado sin toque: se mira el permiso sin encender la cámara.
+    // Viaje retomado sin toque: solo se enciende si el permiso ya está guardado (así no pregunta).
     const p = await permisoCamara()
-    setCamara(p === 'granted' ? 'lista' : p === 'denied' ? 'denegada' : 'preguntar')
+    if (p === 'granted') {
+      try {
+        await encenderCamaraViaje(videoCamara.current)
+        setCamara('lista')
+      } catch (e) {
+        setCamara(e.motivo || 'error')
+      }
+      return
+    }
+    setCamara(p === 'denied' ? 'denegada' : 'preguntar')
   }, [])
 
-  const apagarCamara = useCallback(() => setCamara('pendiente'), [])
+  const apagarCamara = useCallback(() => { apagarCamaraViaje(); setCamara('pendiente') }, [])
+  useEffect(() => () => apagarCamaraViaje(), []) // al salir de la pantalla se apaga
 
   // Promesa con la foto del momento (o null si no hay permiso o la cámara falla).
   const tomarFoto = useCallback(async () => {
@@ -534,7 +543,7 @@ export default function VistaViaje() {
     setInfo('')
     // iPhone: el permiso del sensor y el de la cámara se piden en el mismo toque del botón.
     const permiso = pedirPermisoMovimiento()
-    prepararCamara(true) // solo pide el permiso: la cámara se apaga enseguida
+    prepararCamara(true) // única vez que se pide el permiso: la cámara queda lista para todo el viaje
     try {
       const r = await leerJson('/viajes/iniciar', { method: 'POST', body: JSON.stringify(vehiculoId ? { vehiculo_id: vehiculoId } : {}) })
       setRecorrido(r.recorrido)

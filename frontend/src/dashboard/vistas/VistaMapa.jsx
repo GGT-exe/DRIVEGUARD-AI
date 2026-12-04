@@ -4,6 +4,7 @@ import { RIESGO, etiquetaTipo, formatearFechaHora, riesgoDe } from '../datos'
 import { MAX_RECORRIDOS_MAPA, useDatosMapa } from '../mapaDatos'
 import MapaIncidentes from '../MapaIncidentes'
 import { PanelViaje } from '../GestionViaje'
+import MapaEnVivo from '../MapaEnVivo'
 
 export default function VistaMapa() {
   const { conductores } = useNotificaciones()
@@ -30,6 +31,9 @@ export default function VistaMapa() {
 
   return (
     <>
+      <MapaEnVivo />
+
+      <h3 className="sec">Recorridos e incidentes</h3>
       <div className="filters">
         <label className="field">Recorrido
           <select className="select" value={recorridoId} onChange={(e) => setRecorridoId(e.target.value)}>
